@@ -287,13 +287,16 @@ type Fixtures = {
 
 // ─── US-029 · Sugerencias ───────────────────────────────────────────────────────────────
 
-// SUPUESTO (#150): lista de resúmenes como los del catálogo, también si :id ya no está disponible.
+// ISSUE #150: GET /api/experiences/:id/suggestions, hasta 3 experiencias disponibles sin :id,
+// también si :id ya no está disponible (410).
+// SUPUESTO: responde una lista de resúmenes como los del catálogo.
 export const suggestionsPath = (experienceId: number) =>
   `/api/experiences/${experienceId}/suggestions`;
-// CRITERIO: sección "También te puede interesar" con hasta 3 tarjetas.
+// CRITERIO: sección "También te puede interesar" con hasta 3 experiencias.
 export const SUGGESTIONS_SECTION = "También te puede interesar";
 export const MAX_SUGGESTIONS = 3;
-// Pantalla de no disponible y salida al catálogo: los textos que ya usa /experiencias/$id.
+// Pantalla de no disponible y salida al catálogo: los textos que ya usa /experiencias/$id. El
+// criterio nuevo de US-029 C2 ya no pide volver al catálogo; CATALOG_LINK se conserva.
 export const NOT_AVAILABLE_TITLE = "Esta experiencia ya no está disponible";
 export const CATALOG_LINK = "Ver experiencias disponibles";
 
