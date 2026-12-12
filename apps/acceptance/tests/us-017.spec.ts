@@ -2,6 +2,7 @@ import {
   cardOf,
   expect,
   expectStatusIn,
+  FAVORITE_NOT_FOUND,
   FAVORITES_EMPTY,
   FAVORITES_PATH,
   FAVORITES_SECTION,
@@ -18,14 +19,16 @@ import {
 } from "../support/sprint-3-catalogo";
 
 // US-017 · Guardar un anuncio para más tarde — https://trello.com/c/BUP2srBL
-// Contrato supuesto (rutas de la API, etiquetas del corazón, estado vacío): support/sprint-3-catalogo.ts.
+// Contrato: support/sprint-3-catalogo.ts (issues #146 y #157).
 
-test("US-017 · C1 · Al pulsar el corazón se guarda, se rellena en primario y persiste al recargar", async ({
+test("US-017 · C1 · Al guardar en favoritos el corazón queda marcado y sigue así al recargar o volver a iniciar sesión", async ({
   signUp,
+  returningClient,
 }) => {
   const provider = await signUp("provider");
-  const client = await signUp("client");
+  const { client, logInAgain } = await returningClient();
   const listing = await provider.publishListing();
+  expect(await favoriteIds(client), "aún sin favoritos").toEqual([]);
 
   const page = await client.context.newPage();
   await page.goto(`/experiencias/${listing.id}`);
@@ -47,6 +50,13 @@ test("US-017 · C1 · Al pulsar el corazón se guarda, se rellena en primario y 
     "sigue guardado tras recargar",
   ).toHaveAttribute("aria-pressed", "true");
 
+  await logInAgain();
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: HEART_REMOVE }),
+    "sigue guardado tras volver a iniciar sesión",
+  ).toHaveAttribute("aria-pressed", "true");
+
   // El mismo estado se ve en la tarjeta del catálogo.
   await page.goto("/experiencias");
   const heart = cardOf(page, listing.title).getByRole("button", { name: HEART_REMOVE });
@@ -57,13 +67,14 @@ test("US-017 · C1 · Al pulsar el corazón se guarda, se rellena en primario y 
   await expect.poll(() => heartFill(heart), { message: "relleno en primario" }).toBe(PRIMARY_RGB);
 });
 
-test("US-017 · C2 · En /cuenta ve sus favoritos con enlace al detalle, o un estado vacío", async ({
+test("US-017 · C2 · En su cuenta ve sus favoritos con acceso al detalle, o un estado vacío claro", async ({
   signUp,
 }) => {
   const provider = await signUp("provider");
   const client = await signUp("client");
-  const page = await client.context.newPage();
+  expect(await favoriteIds(client), "aún sin favoritos").toEqual([]);
 
+  const page = await client.context.newPage();
   await page.goto("/cuenta");
   const section = page.getByRole("region", { name: FAVORITES_SECTION });
   await expect(section.getByText(FAVORITES_EMPTY), "estado vacío sin favoritos").toBeVisible();
@@ -80,45 +91,61 @@ test("US-017 · C2 · En /cuenta ve sus favoritos con enlace al detalle, o un es
   await expect(section.getByText(FAVORITES_EMPTY), "sin estado vacío").toHaveCount(0);
 });
 
-test("US-017 · C3 · Al pulsar el corazón de una guardada se quita al momento y la API responde 200/204", async ({
+test("US-017 · C3 · Al volver a pulsar el corazón desde el catálogo, el detalle o la cuenta desaparece de favoritos al momento", async ({
   signUp,
 }) => {
   const provider = await signUp("provider");
   const client = await signUp("client");
+  const fromCatalog = await provider.publishListing();
   const fromDetail = await provider.publishListing();
-  const fromApi = await provider.publishListing();
-  for (const listing of [fromDetail, fromApi]) {
+  const fromAccount = await provider.publishListing();
+  for (const listing of [fromCatalog, fromDetail, fromAccount]) {
     expectStatusIn(await client.post(favoritePath(listing.id)), SAVE_FAVORITE_STATUSES, "guardar");
   }
+  expect(await favoriteIds(client), "tres favoritos guardados").toHaveLength(3);
 
-  // Desde el detalle: el corazón se vacía y la API recibe el DELETE.
   const page = await client.context.newPage();
-  await page.goto(`/experiencias/${fromDetail.id}`);
-  const removal = page.waitForResponse(
-    (res) =>
-      res.request().method() === "DELETE" &&
-      new URL(res.url()).pathname === favoritePath(fromDetail.id),
-  );
-  await page.getByRole("button", { name: HEART_REMOVE }).click();
-  expectStatusIn(await removal, REMOVE_FAVORITE_STATUSES, "quitar desde el detalle");
+  const removal = (experienceId: number) =>
+    page.waitForResponse(
+      (res) =>
+        res.request().method() === "DELETE" &&
+        new URL(res.url()).pathname === favoritePath(experienceId),
+    );
+
+  // Desde la tarjeta del catálogo.
+  await page.goto("/experiencias");
+  const card = cardOf(page, fromCatalog.title);
+  const removedInCatalog = removal(fromCatalog.id);
+  await card.getByRole("button", { name: HEART_REMOVE }).click();
+  expectStatusIn(await removedInCatalog, REMOVE_FAVORITE_STATUSES, "quitar desde el catálogo");
   await expect(
-    page.getByRole("button", { name: HEART_SAVE }),
-    "corazón vacío al momento",
+    card.getByRole("button", { name: HEART_SAVE }),
+    "corazón vacío al momento en el catálogo",
   ).toHaveAttribute("aria-pressed", "false");
 
-  // Por la API.
-  expectStatusIn(
-    await client.delete(favoritePath(fromApi.id)),
-    REMOVE_FAVORITE_STATUSES,
-    "quitar por la API",
-  );
+  // Desde el detalle.
+  await page.goto(`/experiencias/${fromDetail.id}`);
+  const removedInDetail = removal(fromDetail.id);
+  await page.getByRole("button", { name: HEART_REMOVE }).click();
+  expectStatusIn(await removedInDetail, REMOVE_FAVORITE_STATUSES, "quitar desde el detalle");
+  await expect(
+    page.getByRole("button", { name: HEART_SAVE }),
+    "corazón vacío al momento en el detalle",
+  ).toHaveAttribute("aria-pressed", "false");
 
-  const ids = await favoriteIds(client);
-  expect(ids, "ya no está en favoritos").not.toContain(fromDetail.id);
-  expect(ids, "ya no está en favoritos").not.toContain(fromApi.id);
+  // Desde su cuenta: sale de la lista sin recargar.
+  await page.goto("/cuenta");
+  const section = page.getByRole("region", { name: FAVORITES_SECTION });
+  const item = section.getByRole("listitem").filter({ hasText: fromAccount.title });
+  const removedInAccount = removal(fromAccount.id);
+  await item.getByRole("button", { name: HEART_REMOVE }).click();
+  expectStatusIn(await removedInAccount, REMOVE_FAVORITE_STATUSES, "quitar desde la cuenta");
+  await expect(item, "desaparece de la lista al momento").toHaveCount(0);
+
+  expect(await favoriteIds(client), "ya no queda ninguno en favoritos").toEqual([]);
 });
 
-test("US-017 · C4 · Sin sesión: 401 y a /acceso; experiencia inexistente o borrador: 404", async ({
+test("US-017 · C4 · Sin sesión se invita a iniciar sesión y nunca se guardan favoritos sin cuenta ni de anuncios no publicados", async ({
   signUp,
   visitor,
 }) => {
@@ -137,12 +164,12 @@ test("US-017 · C4 · Sin sesión: 401 y a /acceso; experiencia inexistente o bo
   ] as const) {
     const res = await client.post(favoritePath(id));
     expect(res.status(), `guardar una experiencia ${what}`).toBe(404);
-    expect(await res.json(), `guardar una experiencia ${what}`).toEqual({ error: "not_found" });
+    expect(await res.json(), `guardar una experiencia ${what}`).toEqual(FAVORITE_NOT_FOUND);
   }
   expect(await favoriteIds(client), "no se ha guardado nada").toEqual([]);
 
   const page = await visitor.context.newPage();
   await page.goto(`/experiencias/${listing.id}`);
   await page.getByRole("button", { name: HEART_SAVE }).click();
-  await expect(page, "redirigido a iniciar sesión").toHaveURL(LOGIN_PATH);
+  await expect(page, "invitado a iniciar sesión").toHaveURL(LOGIN_PATH);
 });

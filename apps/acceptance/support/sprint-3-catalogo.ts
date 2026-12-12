@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import type { Locator, Page } from "@playwright/test";
-import { type Actor, test as base, expect, inDays, type Listing, madridLocal } from "./actors";
+import type { BrowserContext, Locator, Page } from "@playwright/test";
+import { Actor, test as base, expect, inDays, type Listing, madridLocal } from "./actors";
 
 /*
  * Contrato de US-015, US-017, US-022 y US-029 (Sprint 3) para los tests de aceptación.
@@ -159,28 +159,36 @@ export async function expectAspect(img: Locator, ratio: number, where: string) {
 
 // ─── US-017 · Favoritos ─────────────────────────────────────────────────────────────────
 
-// SUPUESTO (#146): GET lista los favoritos del cliente (resúmenes como los del catálogo);
-// POST guarda y DELETE quita, con el id de la experiencia en la ruta.
+// ISSUE #146: GET /api/favorites, POST y DELETE /api/favorites/:experienceId.
+// SUPUESTO: GET devuelve resúmenes como los del catálogo (con su id).
 export const FAVORITES_PATH = "/api/favorites";
 export const favoritePath = (experienceId: number | string) => `/api/favorites/${experienceId}`;
-// SUPUESTO: guardar responde 201 (o 200 si ya estaba guardado). CRITERIO: quitar responde 200/204.
+// SUPUESTO: guardar responde 201 (o 200 si ya estaba guardado) y quitar 200/204. Ni el criterio
+// nuevo ni la issue #146 fijan estos status.
 export const SAVE_FAVORITE_STATUSES = [200, 201];
 export const REMOVE_FAVORITE_STATUSES = [200, 204];
+// ISSUE #146: 401 sin sesión y 404 si el anuncio no existe o es borrador.
+// SUPUESTO: con el cuerpo de error que ya usa la API para un 404.
+export const FAVORITE_NOT_FOUND = { error: "not_found" };
 
 // SUPUESTO: etiquetas accesibles del corazón, las del HeartButton de @luxydrive/ui.
 export const HEART_SAVE = "Guardar en favoritos";
 export const HEART_REMOVE = "Quitar de favoritos";
 
-// CRITERIO (DESIGN.md): corazón guardado relleno en colors.primary (#ff385c).
+// ISSUE #157 (y DESIGN.md, colors.primary): corazón guardado en #ff385c.
 export const PRIMARY_RGB = "rgb(255, 56, 92)";
 
-// CRITERIO: sección "Favoritos" en /cuenta (la issue #157 la llama "Mis favoritos": vale cualquiera).
+// ISSUE #157: sección "Mis favoritos" en /cuenta (CRITERIO: «su sección de favoritos»).
 export const FAVORITES_SECTION = /favoritos/i;
 // SUPUESTO: estado vacío como el de "Mis reservas" ("Aún no tienes reservas").
 export const FAVORITES_EMPTY = "Aún no tienes favoritos";
 
-// CRITERIO: sin sesión, al pulsar el corazón, a /acceso.
+// ISSUE #157: el visitante anónimo va a /acceso al pulsar el corazón (CRITERIO: «es invitado a
+// iniciar sesión»).
 export const LOGIN_PATH = /\/acceso(\?|$)/;
+
+/** Un cliente que puede cerrar sesión y volver a entrar con su cuenta. */
+export type ReturningClient = { client: Actor; logInAgain: () => Promise<void> };
 
 /** Ids de las experiencias guardadas por el actor. */
 export async function favoriteIds(actor: Actor): Promise<number[]> {
@@ -264,6 +272,8 @@ export const QA_FINISHED_RESERVATION_PATH = "/api/qa/finished-reservation";
 type Fixtures = {
   /** Un cliente nuevo con una reserva confirmed cuyo servicio ya ha pasado. */
   finishedReservation: () => Promise<{ client: Actor; reservation: FinishedReservation }>;
+  /** Un cliente nuevo que sabe volver a iniciar sesión (US-017 C1). */
+  returningClient: () => Promise<ReturningClient>;
 };
 
 // ─── US-029 · Sugerencias ───────────────────────────────────────────────────────────────
@@ -306,6 +316,34 @@ export const test = base.extend<Fixtures>({
       ).toBeLessThanOrEqual(Date.now());
       return { client, reservation };
     });
+  },
+
+  returningClient: async ({ browser, baseURL }, use) => {
+    if (!baseURL) throw new Error("Falta baseURL en playwright.config.ts");
+    const contexts: BrowserContext[] = [];
+    await use(async () => {
+      const context = await browser.newContext({ baseURL });
+      contexts.push(context);
+      const client = new Actor(context, new URL(baseURL).origin);
+      const id = randomUUID().slice(0, 8);
+      // Cuenta de un solo uso: la contraseña solo vive en memoria durante el test.
+      const credentials = { email: `qa-${id}@luxydrive.test`, password: randomUUID() };
+      const res = await client.post("/api/auth/signup", {
+        name: `QA Cliente ${id}`,
+        ...credentials,
+      });
+      expect(res.status(), "registrar la cuenta de cliente").toBe(201);
+      return {
+        client,
+        logInAgain: async () => {
+          const out = await client.post("/api/auth/logout");
+          expect(out.status(), "cerrar sesión").toBe(204);
+          const back = await client.post("/api/auth/login", credentials);
+          expect(back.status(), "volver a iniciar sesión").toBe(200);
+        },
+      };
+    });
+    for (const context of contexts) await context.close();
   },
 });
 
