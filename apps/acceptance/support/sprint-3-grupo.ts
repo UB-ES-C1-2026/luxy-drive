@@ -217,3 +217,79 @@ export async function invitationRow(page: Page, title: string): Promise<Locator>
   await expect(row, `ver la invitación a «${title}»`).toHaveCount(1);
   return row;
 }
+
+// ── US-023 · Escribirse sobre una reserva ──────────────────────────────────────────────
+
+// ISSUE #166: GET y POST de los mensajes de una reserva.
+export const messagesPath = (reservationId: number) =>
+  `/api/reservations/${reservationId}/messages`;
+// SUPUESTO: campo del cuerpo del mensaje (columna body, ISSUE #166).
+export const MESSAGE_BODY_FIELD = "body";
+// CRITERIO: «más de 1.000 caracteres» es excesivamente largo; 1.000 justos se admiten.
+export const MAX_MESSAGE_LENGTH = 1000;
+// ISSUE #166: vacío o demasiado largo → 400. SUPUESTO: el código, el mismo para los dos.
+export const INVALID_MESSAGE = "invalid_message";
+
+// SUPUESTO: forma de un mensaje (columnas de reservation_messages, ISSUE #166, en camelCase,
+// con el nombre del remitente para enseñarlo sin exponer su email).
+export type Message = {
+  id: number;
+  reservationId: number;
+  senderName: string;
+  body: string;
+  createdAt: string;
+};
+
+// SUPUESTO: la conversación se abre desde la fila de la reserva, en /cuenta (cliente) y en
+// /proveedor/solicitudes (proveedor) (ISSUE #167), con estos textos.
+export const OPEN_MESSAGES_BUTTON = "Mensajes";
+export const CONVERSATION_LABEL = "Conversación";
+export const MESSAGE_INPUT_LABEL = "Mensaje";
+export const SEND_BUTTON = "Enviar";
+// SUPUESTO: aviso al intentar enviar un mensaje vacío (ISSUE #167: validación en formulario).
+export const EMPTY_MESSAGE_TEXT = "Escribe un mensaje antes de enviarlo";
+
+/** Envía un mensaje. Devuelve la respuesta sin comprobarla. */
+export const sendMessage = (actor: Actor, reservationId: number, body: string) =>
+  actor.post(messagesPath(reservationId), { [MESSAGE_BODY_FIELD]: body });
+
+/** Envía un mensaje y queda guardado. */
+export async function sendOk(actor: Actor, reservationId: number, body: string) {
+  const res = await sendMessage(actor, reservationId, body);
+  expect(res.status(), "enviar el mensaje").toBe(201);
+  return (await res.json()) as Message;
+}
+
+/** Historial de la conversación de una reserva. */
+export async function messagesOf(actor: Actor, reservationId: number): Promise<Message[]> {
+  const res = await actor.get(messagesPath(reservationId));
+  expect(res.status(), `leer los mensajes de la reserva ${reservationId}`).toBe(200);
+  return res.json();
+}
+
+/** Abre la conversación de una reserva desde su fila y devuelve sus mensajes en pantalla. */
+async function openConversation(page: Page, row: Locator) {
+  await expect(row, "ver la reserva").toHaveCount(1);
+  await row.getByRole("button", { name: OPEN_MESSAGES_BUTTON }).click();
+  return page.getByRole("list", { name: CONVERSATION_LABEL }).getByRole("listitem");
+}
+
+/** Cliente: abre en /cuenta la conversación de su reserva. */
+export async function openClientConversation(page: Page, title: string) {
+  await page.goto("/cuenta");
+  const row = page
+    .getByRole("list", { name: "Mis reservas" })
+    .getByRole("listitem")
+    .filter({ hasText: title });
+  return openConversation(page, row);
+}
+
+/** Proveedor: abre en /proveedor/solicitudes la conversación de una solicitud pendiente. */
+export async function openProviderConversation(page: Page, title: string) {
+  await page.goto("/proveedor/solicitudes");
+  const row = page
+    .getByRole("list", { name: "Solicitudes pendientes" })
+    .getByRole("listitem")
+    .filter({ hasText: title });
+  return openConversation(page, row);
+}
