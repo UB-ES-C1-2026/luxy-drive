@@ -6,19 +6,23 @@ import { type Actor, expect, inDays, type Listing, madridLocal } from "./actors"
  * Contrato del Sprint 3 para reservas compartidas (US-028), pago (US-021) y anulación (US-026).
  *
  * Las historias aún no están implementadas: estos tests se escriben antes (test-first).
- * Todo lo que los criterios de Trello no fijan literalmente es un SUPUESTO elegido con las
- * convenciones actuales de la API (camelCase, rutas existentes, `{ "error": "<codigo>" }`).
- * Si el equipo decide otro contrato, se ajusta aquí y los specs no cambian.
+ * Desde la reescritura de los criterios (12-12-2026) las tarjetas de Trello ya no citan rutas
+ * ni códigos de error: eso lo fijan las issues de API y de pantalla de cada historia. Lo que
+ * nadie fija es un SUPUESTO elegido con las convenciones actuales de la API (camelCase, rutas
+ * existentes, `{ "error": "<codigo>" }`). Si el equipo decide otro contrato, se ajusta aquí y
+ * los specs no cambian.
  *
- * CRITERIO: viene literal de la tarjeta de Trello (o de sus supuestos).
+ * CRITERIO: viene literal de la tarjeta de Trello (criterios o supuestos).
+ * ISSUE #n: lo fija la issue de API o de pantalla de la historia.
  * SUPUESTO: lo propone QA; hay que confirmarlo con el equipo.
  */
 
-// ── US-028 · Experiencias abiertas por plazas ──────────────────────────────────────────
+// ── US-028 · Experiencias abiertas por plazas (#137 API, #154 pantalla) ─────────────────
 
-// SUPUESTO: campo JSON del anuncio (crear, editar, catálogo y detalle) con la modalidad.
+// SUPUESTO: nombre camelCase del campo JSON del anuncio (crear, editar, catálogo y detalle).
+// ISSUE #137 fija la columna booking_mode.
 export const BOOKING_MODE_FIELD = "bookingMode";
-// CRITERIO: booking_mode = 'shared'; por defecto 'private' (supuestos de US-028).
+// ISSUE #137: booking_mode = 'private' | 'shared', por defecto 'private'.
 export const SHARED = "shared";
 export const PRIVATE = "private";
 // SUPUESTO: plazas libres en el catálogo y el detalle (GET /api/experiences y /:id).
@@ -26,26 +30,34 @@ export const AVAILABLE_SEATS_FIELD = "availableSeats";
 // SUPUESTO: precio por plaza en euros, como `price` (price_cents / 100).
 export const SEAT_PRICE_FIELD = "pricePerSeat";
 // SUPUESTO: plazas pedidas, en el cuerpo de POST /api/reservations y en la reserva devuelta.
+// ISSUE #137 fija la columna seats (por defecto 1) en reservations.
 export const SEATS_FIELD = "seats";
-// CRITERIO: 409 insufficient_seats si se piden más plazas de las libres.
+// ISSUE #137: 409 insufficient_seats si se piden más plazas de las libres.
 export const INSUFFICIENT_SEATS = "insufficient_seats";
-// SUPUESTO: 0 plazas o un valor no entero es un 400 de validación con este código. El
-// criterio dice «400 o 409 insufficient_seats» sin repartir los casos.
+// SUPUESTO: 0 plazas o un valor no entero es un 400 de validación con este código. La issue
+// #137 dice «400 o 409 insufficient_seats» sin repartir los casos.
 export const INVALID_SEATS = "invalid_seats";
+// Ya en la API desde US-018: solicitar una experiencia que ya no se ofrece responde 410.
+export const NOT_AVAILABLE = "not_available";
 
-// CRITERIO: precio por plaza = Math.ceil(price_cents / capacity), en céntimos.
+// CRITERIO (supuestos de US-028): precio por plaza = precio total / capacidad, redondeado al
+// céntimo superior: Math.ceil(price_cents / capacity).
 export const seatPriceCents = (priceCents: number, capacity: number) =>
   Math.ceil(priceCents / capacity);
 // SUPUESTO: el importe de una solicitud es plazas × precio por plaza (el criterio dice
-// «importe proporcional» sin fórmula).
+// «importe proporcional total» sin fórmula).
 export const amountCents = (priceCents: number, capacity: number, seats: number) =>
   seats * seatPriceCents(priceCents, capacity);
 
 // SUPUESTO: textos de interfaz del detalle y de las tarjetas del catálogo.
 export const PER_SEAT_TEXT = "por plaza";
 export const seatsLeftText = (n: number) => (n === 1 ? "1 plaza libre" : `${n} plazas libres`);
+// SUPUESTO: texto del distintivo (CRITERIO: «el distintivo de experiencia compartida»).
+export const SHARED_BADGE_TEXT = "Experiencia compartida";
 // SUPUESTO: selector de plazas en /experiencias/$id: un campo numérico con esta etiqueta.
 export const SEATS_INPUT_LABEL = "Plazas";
+// SUPUESTO: el mensaje que explica el rechazo habla de plazas (CRITERIO: «mensaje explicativo»).
+export const SEATS_ERROR = /plaza/i;
 
 // ── US-021 · Pago simulado ─────────────────────────────────────────────────────────────
 

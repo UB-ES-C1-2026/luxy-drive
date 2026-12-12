@@ -16,18 +16,24 @@ import { type Actor, test as base, expect, inDays, type Listing, madridLocal } f
 
 // ─── Comunes ────────────────────────────────────────────────────────────────────────────
 
-// CRITERIO: "375 px" (US-015 C2, US-022 C4, US-029 C3).
+// CRITERIO: "375 px" (US-015 C4, US-022 C4, US-028 C5, US-029 C4).
 export const MOBILE = { width: 375, height: 812 };
 
 // SUPUESTO: la categoría de los anuncios de prueba; las imágenes por defecto dependen de ella.
 export const QA_CATEGORY = "yacht";
 
-/** La página no tiene scroll horizontal: nada desborda el ancho de la ventana. */
+/**
+ * La página no tiene scroll horizontal: nada desborda el ancho de la ventana. Se mide cuando
+ * las fuentes ya han cargado, porque Inter cambia el ancho del texto.
+ */
 export async function expectNoHorizontalScroll(page: Page, where: string) {
-  const { scrollWidth, clientWidth } = await page.evaluate(() => ({
-    scrollWidth: document.documentElement.scrollWidth,
-    clientWidth: document.documentElement.clientWidth,
-  }));
+  const { scrollWidth, clientWidth } = await page.evaluate(async () => {
+    await document.fonts.ready;
+    return {
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth,
+    };
+  });
   expect(scrollWidth, `${where}: sin scroll horizontal`).toBeLessThanOrEqual(clientWidth);
 }
 
