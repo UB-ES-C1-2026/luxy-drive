@@ -5,6 +5,10 @@
       "**",
       "!**/dist",
       "!**/.wrangler",
+      "!**/coverage",
+      "!**/playwright-report",
+      "!**/test-results",
+      "!**/acceptance-results.json",
       "!**/routeTree.gen.ts",
       "!**/worker-configuration.d.ts"
     ]

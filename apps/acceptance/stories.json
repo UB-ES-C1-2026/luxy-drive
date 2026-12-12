@@ -1,0 +1,198 @@
+[
+  {
+    "id": "US-001",
+    "title": "Explorar las experiencias disponibles",
+    "sprint": 0,
+    "trello": "https://trello.com/c/n87lxdwT",
+    "criteria": 4
+  },
+  {
+    "id": "US-002",
+    "title": "Ver el detalle de una experiencia",
+    "sprint": 0,
+    "trello": "https://trello.com/c/EmT47HXw",
+    "criteria": 3
+  },
+  {
+    "id": "JS-001",
+    "title": "Encontrar experiencias con descuento de última hora",
+    "sprint": 1,
+    "trello": "https://trello.com/c/hHIdpEgE",
+    "criteria": 4
+  },
+  {
+    "id": "US-003",
+    "title": "Explorar por categoría",
+    "sprint": 1,
+    "trello": "https://trello.com/c/dClLhcsq",
+    "criteria": 3
+  },
+  {
+    "id": "US-004",
+    "title": "Buscar por ubicación",
+    "sprint": 1,
+    "trello": "https://trello.com/c/ILxjgHhQ",
+    "criteria": 4
+  },
+  {
+    "id": "US-005",
+    "title": "Filtrar por fecha de servicio",
+    "sprint": 1,
+    "trello": "https://trello.com/c/DEiKMki6",
+    "criteria": 3
+  },
+  {
+    "id": "US-006",
+    "title": "Crear una cuenta de cliente",
+    "sprint": 1,
+    "trello": "https://trello.com/c/MD5fqUEH",
+    "criteria": 4
+  },
+  {
+    "id": "US-007",
+    "title": "Acceder a mi cuenta y salir de ella",
+    "sprint": 1,
+    "trello": "https://trello.com/c/3rGKTZDY",
+    "criteria": 3
+  },
+  {
+    "id": "US-008",
+    "title": "Crear y editar el perfil de proveedor",
+    "sprint": 1,
+    "trello": "https://trello.com/c/F7LHKfN6",
+    "criteria": 4
+  },
+  {
+    "id": "US-009",
+    "title": "Crear un borrador de anuncio",
+    "sprint": 1,
+    "trello": "https://trello.com/c/FsiPJsLN",
+    "criteria": 4
+  },
+  {
+    "id": "US-010",
+    "title": "Hacer público un anuncio",
+    "sprint": 1,
+    "trello": "https://trello.com/c/4VhoMhAs",
+    "criteria": 4
+  },
+  {
+    "id": "US-011",
+    "title": "Indicar precio y fecha de servicio",
+    "sprint": 1,
+    "trello": "https://trello.com/c/3oakywpV",
+    "criteria": 3
+  },
+  {
+    "id": "US-032",
+    "title": "Ver el precio total y por persona",
+    "sprint": 1,
+    "trello": "https://trello.com/c/tNQUvynL",
+    "criteria": 2
+  },
+  {
+    "id": "US-033",
+    "title": "Registrarme como proveedor",
+    "sprint": 1,
+    "trello": "https://trello.com/c/f08yrQO6",
+    "criteria": 4
+  },
+  {
+    "id": "US-012",
+    "title": "Ver mis anuncios",
+    "sprint": 2,
+    "trello": "https://trello.com/c/StSpD38N",
+    "criteria": 2
+  },
+  {
+    "id": "US-013",
+    "title": "Corregir un anuncio publicado",
+    "sprint": 2,
+    "trello": "https://trello.com/c/KAvfrsSO",
+    "criteria": 2
+  },
+  {
+    "id": "US-014",
+    "title": "Dejar de ofrecer un anuncio",
+    "sprint": 2,
+    "trello": "https://trello.com/c/9wR1He2b",
+    "criteria": 2
+  },
+  {
+    "id": "US-016",
+    "title": "Ofrecer una plaza de última hora o sin usar",
+    "sprint": 2,
+    "trello": "https://trello.com/c/CYQcxvYr",
+    "criteria": 3
+  },
+  {
+    "id": "US-018",
+    "title": "Solicitar una experiencia disponible",
+    "sprint": 2,
+    "trello": "https://trello.com/c/a2Z2lIzc",
+    "criteria": 3
+  },
+  {
+    "id": "US-019",
+    "title": "Ver el estado de mis reservas",
+    "sprint": 2,
+    "trello": "https://trello.com/c/nzX7sRIf",
+    "criteria": 2
+  },
+  {
+    "id": "US-020",
+    "title": "Resolver una solicitud",
+    "sprint": 2,
+    "trello": "https://trello.com/c/Tc8TT3JP",
+    "criteria": 2
+  },
+  {
+    "id": "US-015",
+    "title": "Mostrar imágenes de la experiencia",
+    "sprint": 3,
+    "trello": "https://trello.com/c/Bfgprfev",
+    "criteria": 4
+  },
+  {
+    "id": "US-017",
+    "title": "Guardar un anuncio para más tarde",
+    "sprint": 3,
+    "trello": "https://trello.com/c/BUP2srBL",
+    "criteria": 4
+  },
+  {
+    "id": "US-021",
+    "title": "Pagar una reserva confirmada",
+    "sprint": 3,
+    "trello": "https://trello.com/c/HoaIScMT",
+    "criteria": 4
+  },
+  {
+    "id": "US-022",
+    "title": "Valorar una experiencia ya realizada",
+    "sprint": 3,
+    "trello": "https://trello.com/c/gIWURbJf",
+    "criteria": 4
+  },
+  {
+    "id": "US-026",
+    "title": "Anular una reserva que todavía se puede cancelar",
+    "sprint": 3,
+    "trello": "https://trello.com/c/5haS4Llw",
+    "criteria": 4
+  },
+  {
+    "id": "US-028",
+    "title": "Unirse a una experiencia abierta",
+    "sprint": 3,
+    "trello": "https://trello.com/c/eaJNcowL",
+    "criteria": 4
+  },
+  {
+    "id": "US-029",
+    "title": "Ver experiencias sugeridas",
+    "sprint": 3,
+    "trello": "https://trello.com/c/Kw7IgPt7",
+    "criteria": 3
+  }
+]

@@ -13,7 +13,15 @@ export default defineConfig({
   testDir: "./tests",
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
-  reporter: process.env.CI ? [["list"], ["github"], ["html", { open: "never" }]] : "list",
+  // El informe JSON alimenta la matriz de trazabilidad (PASS/FAIL por criterio) del resumen del job.
+  reporter: process.env.CI
+    ? [
+        ["list"],
+        ["github"],
+        ["html", { open: "never" }],
+        ["json", { outputFile: "acceptance-results.json" }],
+      ]
+    : "list",
   use: {
     baseURL,
     locale: "es-ES",
