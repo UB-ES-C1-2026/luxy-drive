@@ -204,10 +204,12 @@ export function heartFill(heart: Locator) {
 
 // ─── US-022 · Valoraciones ──────────────────────────────────────────────────────────────
 
-// SUPUESTO (#148): POST con la reserva, la puntuación y el comentario.
+// ISSUE #148: POST /api/reviews, una vez por reserva confirmed ya realizada del cliente.
+// SUPUESTO: cuerpo con la reserva, la puntuación y el comentario.
 export const REVIEWS_PATH = "/api/reviews";
 export type ReviewInput = { reservationId: number; rating: number; comment: string };
-// SUPUESTO (#148): media, total y lista del más reciente al más antiguo.
+// ISSUE #148: GET /api/experiences/:id/reviews (o incluido en el detalle) con media, total y
+// lista del más reciente al más antiguo. SUPUESTO: la ruta propia y los nombres de los campos.
 export const experienceReviewsPath = (experienceId: number) =>
   `/api/experiences/${experienceId}/reviews`;
 export type ReviewSummary = {
@@ -216,28 +218,32 @@ export type ReviewSummary = {
   reviews: { rating: number; comment: string; createdAt: string }[];
 };
 
-// SUPUESTO: códigos del 409 (CRITERIO: 409) y del 400 (CRITERIO: 400).
+// SUPUESTO: status y códigos de error. Ni el criterio nuevo ni la issue #148 los fijan (el
+// criterio antiguo decía 409 para las reservas no valorables y 400 para el formato).
+export const REVIEW_REFUSED_STATUS = 409;
+export const REVIEW_INVALID_STATUS = 400;
 export const REVIEW_NOT_ALLOWED = { error: "review_not_allowed" };
 export const ALREADY_REVIEWED = { error: "already_reviewed" };
 export const INVALID_RATING = { error: "invalid_rating" };
 export const INVALID_COMMENT = { error: "invalid_comment" };
-// CRITERIO: comentario de hasta 500 caracteres.
+// CRITERIO (supuestos de US-022): comentario de hasta 500 caracteres.
 export const MAX_COMMENT = 500;
 
-// CRITERIO (US-026 C3, mismo sprint): anular una reserva.
+// ISSUE #141 (US-026, mismo sprint): anular una reserva.
 export const cancelReservationPath = (reservationId: number) =>
   `/api/reservations/${reservationId}/cancel`;
 
-// SUPUESTO (#158): en /cuenta, botón en la reserva, formulario en un diálogo.
+// ISSUE #158: botón "Valorar experiencia" en /cuenta y formulario en un modal.
 export const RATE_BUTTON = "Valorar experiencia";
+// SUPUESTO: nombres accesibles del selector de estrellas, del comentario y del envío.
 export const ratingOption = (stars: number) => `${stars} estrellas`;
 export const COMMENT_LABEL = "Comentario";
 export const SUBMIT_REVIEW = "Enviar valoración";
-// CRITERIO: la reserva se muestra como "Valorada".
+// CRITERIO: «la reserva se muestra como valorada». SUPUESTO: con este texto.
 export const REVIEWED_LABEL = "Valorada";
-// SUPUESTO: el formulario explica un 409 por valoración repetida.
+// SUPUESTO: el formulario explica el motivo de una valoración repetida con este texto.
 export const ALREADY_REVIEWED_MESSAGE = /ya has valorado/i;
-// SUPUESTO (#158): bloque "Valoraciones" en /experiencias/$id con el rating-display de DESIGN.md.
+// ISSUE #158: bloque "Valoraciones" en /experiencias/$id con el rating-display de DESIGN.md.
 export const REVIEWS_SECTION = "Valoraciones";
 // SUPUESTO: total como lo pinta RatingDisplay ("12 reseñas") o como "12 valoraciones".
 export const reviewCountText = (total: number) => new RegExp(`^${total} (reseñas?|valoraciones?)$`);
@@ -254,7 +260,9 @@ export type FinishedReservation = {
 };
 
 /*
- * PETICIÓN AL EQUIPO (US-022). Valorar exige una reserva confirmed con service_at <= now.
+ * PETICIÓN AL EQUIPO (US-022). Las issues #148 y #158 (revisadas el 12-12-2026) no dicen cómo
+ * preparar este dato, así que la petición sigue abierta.
+ * Valorar exige una reserva confirmed con service_at <= now.
  * Desde fuera no hay forma legítima de conseguirla al momento (comprobado contra dev el
  * 12-12-2026): la API rechaza crear o editar un anuncio con fecha pasada (400
  * service_at_in_past), no admite segundos (400 invalid_service_at) y lo mínimo es el minuto
@@ -267,6 +275,7 @@ export type FinishedReservation = {
  *                                             status: "confirmed", ... } (forma de /api/reservations)
  * Si el equipo prefiere otra vía (seed por test, reloj inyectable…), solo cambia este helper.
  */
+// PETICIÓN: ruta de QA solo para dev y staging; hoy no existe.
 export const QA_FINISHED_RESERVATION_PATH = "/api/qa/finished-reservation";
 
 type Fixtures = {
