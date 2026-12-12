@@ -59,25 +59,28 @@ export const SEATS_INPUT_LABEL = "Plazas";
 // SUPUESTO: el mensaje que explica el rechazo habla de plazas (CRITERIO: «mensaje explicativo»).
 export const SEATS_ERROR = /plaza/i;
 
-// ── US-021 · Pago simulado ─────────────────────────────────────────────────────────────
+// ── US-021 · Pago simulado (#139 API, #155 pantalla) ───────────────────────────────────
 
-// SUPUESTO: endpoint para pagar una reserva propia confirmada.
-export const paymentPath = (reservationId: number) => `/api/reservations/${reservationId}/payment`;
-// SUPUESTO: endpoint para consultar una sola reserva propia (C4 habla de «consultar»).
+// ISSUE #139: POST /api/reservations/:id/pay paga una reserva propia confirmada.
+export const paymentPath = (reservationId: number) => `/api/reservations/${reservationId}/pay`;
+// SUPUESTO: endpoint para consultar una sola reserva propia (C4: «ver el comprobante»). Ninguna
+// issue lo nombra.
 export const reservationPath = (reservationId: number) => `/api/reservations/${reservationId}`;
 // SUPUESTO: cuerpo del pago: método ficticio e importe que el cliente confirma.
 export const TEST_PAYMENT_METHOD = "test_card";
-// SUPUESTO: campos de la reserva tras el pago (paid_at y payment_reference en BD, CRITERIO).
+// ISSUE #139: paid_at y payment_reference en BD; el pago devuelve referencia y fecha UTC.
+// SUPUESTO: nombres camelCase en el JSON de la reserva.
 export const PAID_AT_FIELD = "paidAt";
 export const PAYMENT_REFERENCE_FIELD = "paymentReference";
-// CRITERIO: códigos de error del pago.
+// ISSUE #139: códigos de error del pago.
 export const ALREADY_PAID = "already_paid";
 export const INVALID_RESERVATION_STATUS = "invalid_reservation_status";
 
-// CRITERIO: botón y etiqueta en /cuenta.
+// ISSUE #155: botón y badge en /cuenta.
 export const PAY_BUTTON = "Pagar reserva";
 export const PAID_LABEL = "Pagada";
-// SUPUESTO: diálogo del pago simulado: opción de método ficticio y botón de confirmación.
+// SUPUESTO: textos del diálogo del pago simulado (ISSUE #155 pide aviso de entorno de pruebas,
+// método ficticio y confirmar): opción de método ficticio y botón de confirmación.
 export const PAYMENT_METHOD_OPTION = "Tarjeta de prueba";
 export const CONFIRM_PAYMENT_BUTTON = "Confirmar pago";
 
