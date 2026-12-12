@@ -293,3 +293,61 @@ export async function openProviderConversation(page: Page, title: string) {
     .filter({ hasText: title });
   return openConversation(page, row);
 }
+
+// ── US-024 · Enterarme de un cambio en mi reserva ──────────────────────────────────────
+
+// ISSUE #169: endpoints de avisos y preferencias.
+export const NOTIFICATIONS_PATH = "/api/notifications";
+export const readNotificationPath = (id: number) => `/api/notifications/${id}/read`;
+export const READ_ALL_PATH = "/api/notifications/read-all";
+export const PREFERENCES_PATH = "/api/notifications/preferences";
+// SUPUESTO: GET de la misma ruta de preferencias (la issue solo nombra el PATCH).
+// SUPUESTO: campo JSON de la preferencia notify_reservation_changes (ISSUE #169).
+export const RESERVATION_CHANGES_FIELD = "reservationChanges";
+
+// SUPUESTO: respuesta de GET /api/notifications: los avisos de la sesión, del más nuevo al
+// más antiguo, y cuántos quedan sin leer (el contador de ISSUE #170).
+export type Notification = {
+  id: number;
+  reservationId: number;
+  experienceTitle: string;
+  status: string;
+  read: boolean;
+  createdAt: string;
+};
+export type Inbox = { unreadCount: number; notifications: Notification[] };
+
+// SUPUESTO: centro de avisos en /cuenta y contador en la cabecera (ISSUE #170).
+export const NOTIFICATIONS_LABEL = "Avisos";
+export const MARK_READ_BUTTON = "Marcar como leído";
+export const MARK_ALL_READ_BUTTON = "Marcar todos como leídos";
+export const unreadCounterName = (n: number) =>
+  n === 1 ? "1 aviso sin leer" : `${n} avisos sin leer`;
+export const NOTIFICATIONS_TOGGLE_LABEL = "Avisos de reservas";
+// SUPUESTO: el estado nuevo con las etiquetas de «Mis reservas» (US-019).
+export const STATUS_LABEL = { confirmed: "Confirmada", rejected: "Rechazada" } as const;
+
+/** Avisos de la cuenta de la sesión. */
+export async function inboxOf(actor: Actor): Promise<Inbox> {
+  const res = await actor.get(NOTIFICATIONS_PATH);
+  expect(res.status(), "consultar mis avisos").toBe(200);
+  return res.json();
+}
+
+/** Preferencia de avisos de reserva de la cuenta de la sesión. */
+export async function reservationChangesOf(actor: Actor): Promise<boolean | undefined> {
+  const res = await actor.get(PREFERENCES_PATH);
+  expect(res.status(), "consultar mis preferencias de avisos").toBe(200);
+  return ((await res.json()) as Partial<Record<string, boolean>>)[RESERVATION_CHANGES_FIELD];
+}
+
+/** Cambia la preferencia de avisos. Devuelve la respuesta sin comprobarla. */
+export const setReservationChanges = (actor: Actor, enabled: boolean) =>
+  actor.patch(PREFERENCES_PATH, { [RESERVATION_CHANGES_FIELD]: enabled });
+
+/** Aviso de /cuenta de una experiencia, por su título. */
+export const notificationItem = (page: Page, title: string) =>
+  page
+    .getByRole("list", { name: NOTIFICATIONS_LABEL })
+    .getByRole("listitem")
+    .filter({ hasText: title });
