@@ -84,20 +84,21 @@ export const PAID_LABEL = "Pagada";
 export const PAYMENT_METHOD_OPTION = "Tarjeta de prueba";
 export const CONFIRM_PAYMENT_BUTTON = "Confirmar pago";
 
-// ── US-026 · Anular una reserva ────────────────────────────────────────────────────────
+// ── US-026 · Anular una reserva (#141 API, #156 pantalla) ──────────────────────────────
 
-// CRITERIO: PATCH /api/reservations/:id/cancel.
+// ISSUE #141: PATCH /api/reservations/:id/cancel.
 export const cancelPath = (reservationId: number) => `/api/reservations/${reservationId}/cancel`;
-// CRITERIO: estado y código de error.
+// ISSUE #141: estado y código de error.
 export const CANCELLED = "cancelled";
 export const CANCELLATION_WINDOW_CLOSED = "cancellation_window_closed";
-// CRITERIO: botón y etiqueta en /cuenta.
+// ISSUE #156: botón y estado en /cuenta.
 export const CANCEL_BUTTON = "Anular reserva";
 export const CANCELLED_LABEL = "Anulada";
 // SUPUESTO: botón de confirmación del diálogo, como «Sí, retirar» de US-014.
 export const CONFIRM_CANCEL_BUTTON = "Sí, anular";
-// SUPUESTO: motivo que ve el cliente cuando ya no puede anular (C3 no da el texto).
-export const CANCELLATION_CLOSED_TEXT = "Ya no se puede anular";
+// SUPUESTO: el motivo nombra el plazo de cancelación (CRITERIO: «se le explica claramente que
+// el plazo de cancelación ha vencido»; la issue #156 solo dice «avisa si faltan menos de 24h»).
+export const CANCELLATION_CLOSED_TEXT = /plazo de cancelación/i;
 
 // SUPUESTO (ya en la interfaz desde US-019): etiquetas de estado en «Mis reservas».
 export const CONFIRMED_LABEL = "Confirmada";

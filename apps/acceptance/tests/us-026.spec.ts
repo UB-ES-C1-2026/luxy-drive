@@ -16,8 +16,9 @@ import {
 } from "../support/sprint-3-reservas";
 
 // US-026 · Anular una reserva que todavía se puede cancelar — https://trello.com/c/5haS4Llw
+// Contrato: support/sprint-3-reservas.ts (issues #141 y #156).
 
-test("US-026 · C1 · El cliente anula su solicitud pendiente, la ve «Anulada» y puede volver a solicitar", async ({
+test("US-026 · C1 · El cliente anula su solicitud pendiente tras confirmar, la ve anulada y puede volver a solicitarla", async ({
   signUp,
 }) => {
   const provider = await signUp("provider");
@@ -40,7 +41,7 @@ test("US-026 · C1 · El cliente anula su solicitud pendiente, la ve «Anulada»
   expect((await again.json()).status).toBe("pending");
 });
 
-test("US-026 · C2 · Anular una confirmada con más de 24 h la devuelve al catálogo", async ({
+test("US-026 · C2 · Anular una confirmada con más de 24 h la deja anulada y la experiencia vuelve al catálogo", async ({
   signUp,
   visitor,
 }) => {
@@ -68,7 +69,7 @@ test("US-026 · C2 · Anular una confirmada con más de 24 h la devuelve al cat�
 // Solo se cubre «faltan menos de 24 h». «El servicio ya ha pasado» no se puede preparar desde
 // fuera: la API rechaza crear o publicar un anuncio con service_at pasado
 // (400 service_at_in_past) y no hay forma de mover el reloj del entorno sin esperar.
-test("US-026 · C3 · A menos de 24 h del servicio no se puede anular y se explica el motivo", async ({
+test("US-026 · C3 · A menos de 24 h del servicio no se anula, el estado no cambia y se explica que el plazo ha vencido", async ({
   signUp,
 }) => {
   const provider = await signUp("provider");
@@ -86,12 +87,12 @@ test("US-026 · C3 · A menos de 24 h del servicio no se puede anular y se expli
   const page = await client.context.newPage();
   await page.goto("/cuenta");
   const row = await reservationRow(page, listing.title);
-  await expect(row).toContainText(CANCELLATION_CLOSED_TEXT);
+  await expect(row, "explica que el plazo ha vencido").toContainText(CANCELLATION_CLOSED_TEXT);
   await expect(row).toContainText(CONFIRMED_LABEL);
   await expect(row.getByRole("button", { name: CANCEL_BUTTON })).toHaveCount(0);
 });
 
-test("US-026 · C4 · Otro cliente o alguien sin sesión no anula la reserva y su estado no cambia", async ({
+test("US-026 · C4 · Un visitante sin sesión u otro cliente no puede anular la reserva y su estado no cambia", async ({
   signUp,
   visitor,
 }) => {
@@ -100,6 +101,7 @@ test("US-026 · C4 · Otro cliente o alguien sin sesión no anula la reserva y s
   const other = await signUp("client");
   const reservation = await owner.requestReservation((await publishListingWith(provider)).id);
 
+  // ISSUE #141: 401 sin sesión, 403 si no es su cliente.
   const byOther = await cancel(other, reservation.id);
   expect(byOther.status(), "anular la reserva de otro cliente").toBe(403);
   const byVisitor = await cancel(visitor, reservation.id);
