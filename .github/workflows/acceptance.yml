@@ -26,6 +26,9 @@ jobs:
         run: pnpm --filter @luxydrive/acceptance exec playwright install --with-deps chromium
       - name: Tests de aceptación
         run: pnpm acceptance
+      - name: Resultado por criterio de aceptación
+        if: ${{ !cancelled() }}
+        run: node scripts/acceptance-traceability.mjs --results apps/acceptance/acceptance-results.json
       - name: Guardar el informe
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
