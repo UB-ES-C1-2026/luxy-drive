@@ -1,0 +1,301 @@
+import { randomUUID } from "node:crypto";
+import type { Locator, Page } from "@playwright/test";
+import { type Actor, test as base, expect, inDays, type Listing, madridLocal } from "./actors";
+
+/*
+ * Contrato de US-015, US-017, US-022 y US-029 (Sprint 3) para los tests de aceptación.
+ *
+ * Los criterios de Trello fijan algunos códigos y textos; los endpoints, los campos JSON y
+ * casi todos los textos de interfaz no. Todo lo que usan los tests está aquí:
+ *   // CRITERIO: viene literal de Trello (o de DESIGN.md, que citan los criterios).
+ *   // SUPUESTO: lo ha elegido QA siguiendo las convenciones de la API y las issues
+ *                #143, #146, #148, #150, #157, #158 y #159. Si el equipo decide otro
+ *                contrato, se cambia solo en este fichero.
+ *   // PETICIÓN: algo que el entorno tiene que ofrecer y hoy no ofrece.
+ */
+
+// ─── Comunes ────────────────────────────────────────────────────────────────────────────
+
+// CRITERIO: "375 px" (US-015 C2, US-022 C4, US-029 C3).
+export const MOBILE = { width: 375, height: 812 };
+
+// SUPUESTO: la categoría de los anuncios de prueba; las imágenes por defecto dependen de ella.
+export const QA_CATEGORY = "yacht";
+
+/** La página no tiene scroll horizontal: nada desborda el ancho de la ventana. */
+export async function expectNoHorizontalScroll(page: Page, where: string) {
+  const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    clientWidth: document.documentElement.clientWidth,
+  }));
+  expect(scrollWidth, `${where}: sin scroll horizontal`).toBeLessThanOrEqual(clientWidth);
+}
+
+/** El status es uno de los admitidos (para criterios que dejan elegir, como "200/204"). */
+export function expectStatusIn(res: { status(): number }, allowed: number[], what: string) {
+  const status = res.status();
+  expect(
+    allowed.includes(status),
+    `${what}: status ${status}, se espera ${allowed.join("/")}`,
+  ).toBe(true);
+}
+
+/**
+ * Proveedor: crea y publica un anuncio completo con campos extra (p. ej. la imagen).
+ * Igual que `Actor.publishListing`, pero dejando pasar los campos nuevos del Sprint 3.
+ */
+export async function publishListingWith(
+  provider: Actor,
+  extra: Record<string, unknown> = {},
+): Promise<Listing> {
+  const created = await provider.post("/api/provider/experiences", {
+    title: `QA · Anuncio ${randomUUID().slice(0, 8)}`,
+    description: "Anuncio ficticio creado por los tests de aceptación.",
+    category: QA_CATEGORY,
+    vehicle: "Velero de pruebas",
+    location: "Palma",
+    capacity: 4,
+    price: 1000,
+    serviceAt: madridLocal(inDays(3)),
+    ...extra,
+  });
+  expect(created.status(), "crear el anuncio").toBe(201);
+  const { id } = (await created.json()) as Listing;
+  const published = await provider.post(`/api/provider/experiences/${id}/publish`);
+  expect(published.status(), "publicar el anuncio").toBe(200);
+  // El fixture `signUp` retira al terminar los anuncios de esta lista.
+  provider.published.push(id);
+  return published.json();
+}
+
+/** Proveedor: lanza una oferta de última hora (contrato de US-016) para que salga en /ofertas. */
+export async function launchOffer(provider: Actor, listingId: number) {
+  const res = await provider.post(`/api/provider/experiences/${listingId}/offer`, {
+    type: "last_minute",
+    price: 800,
+    until: madridLocal(inDays(1)),
+  });
+  expect(res.status(), "lanzar la oferta").toBe(201);
+}
+
+/** La tarjeta de una experiencia en un listado (/experiencias, /ofertas, sugerencias…). */
+export function cardOf(scope: Page | Locator, title: string) {
+  return scope.getByRole("article").filter({ hasText: title });
+}
+
+// ─── US-015 · Imágenes ──────────────────────────────────────────────────────────────────
+
+// SUPUESTO: campo camelCase al crear o editar el anuncio, y en catálogo, ofertas y detalle (#143).
+export const IMAGE_URL_FIELD = "imageUrl";
+
+// CRITERIO: "la API responde 400 invalid_image_url".
+export const INVALID_IMAGE_URL = { error: "invalid_image_url" };
+
+// SUPUESTO: la imagen por defecto de la categoría es la que la web ya usa hoy en las tarjetas.
+export const categoryFallbackImage = (category: string) => `/images/${category}.jpg`;
+
+// SUPUESTO: dominio reservado (.test) que nunca resuelve: una URL https válida que falla al cargar.
+export const BROKEN_IMAGE_URL = "https://luxydrive.test/qa/imagen-inexistente.jpg";
+
+// SUPUESTO: una imagen https que sí carga. Se usa la de otra categoría del propio entorno para
+// distinguirla de la imagen por defecto del anuncio (yate).
+export const realImageUrl = (baseURL: string) =>
+  `https://${new URL(baseURL).host}/images/camper.jpg`;
+
+// SUPUESTO: el asistente del proveedor tiene un paso "Imagen"; el resumen enlaza "Editar: Imagen"
+// como el resto de pasos.
+export const IMAGE_STEP_LABEL = "Imagen";
+
+// SUPUESTO: el error en español explica el formato admitido, así que menciona "https://".
+export const IMAGE_URL_ERROR = /https:\/\//;
+
+// CRITERIO (DESIGN.md, listing-card): la foto de la tarjeta es 1:1.
+export const CARD_ASPECT = 1;
+// SUPUESTO (packages/ui, ListingPhoto aspect="landscape"): la foto del detalle es 4:3.
+// DESIGN.md no fija la relación de aspecto del detalle.
+export const DETAIL_ASPECT = 4 / 3;
+
+// SUPUESTO: "alt descriptivo" = el texto alternativo nombra la experiencia (incluye su título).
+export const isDescriptiveAlt = (alt: string, title: string) => alt.includes(title);
+
+/** La imagen ha cargado de verdad: no hay icono roto. */
+export async function expectImageLoaded(img: Locator, where: string) {
+  await expect
+    .poll(
+      () =>
+        img.evaluate(
+          (element) =>
+            element instanceof HTMLImageElement && element.complete && element.naturalWidth > 0,
+        ),
+      { message: `${where}: la imagen carga sin icono roto` },
+    )
+    .toBe(true);
+}
+
+/** La caja de la imagen mantiene la relación de aspecto y no se sale de la ventana. */
+export async function expectAspect(img: Locator, ratio: number, where: string) {
+  const box = await img.boundingBox();
+  expect(box, `${where}: la imagen se ve`).not.toBeNull();
+  if (!box) return;
+  expect(box.width / box.height, `${where}: relación de aspecto`).toBeCloseTo(ratio, 1);
+  const viewport = img.page().viewportSize();
+  if (viewport) {
+    expect(box.x + box.width, `${where}: la imagen no desborda`).toBeLessThanOrEqual(
+      viewport.width,
+    );
+  }
+}
+
+// ─── US-017 · Favoritos ─────────────────────────────────────────────────────────────────
+
+// SUPUESTO (#146): GET lista los favoritos del cliente (resúmenes como los del catálogo);
+// POST guarda y DELETE quita, con el id de la experiencia en la ruta.
+export const FAVORITES_PATH = "/api/favorites";
+export const favoritePath = (experienceId: number | string) => `/api/favorites/${experienceId}`;
+// SUPUESTO: guardar responde 201 (o 200 si ya estaba guardado). CRITERIO: quitar responde 200/204.
+export const SAVE_FAVORITE_STATUSES = [200, 201];
+export const REMOVE_FAVORITE_STATUSES = [200, 204];
+
+// SUPUESTO: etiquetas accesibles del corazón, las del HeartButton de @luxydrive/ui.
+export const HEART_SAVE = "Guardar en favoritos";
+export const HEART_REMOVE = "Quitar de favoritos";
+
+// CRITERIO (DESIGN.md): corazón guardado relleno en colors.primary (#ff385c).
+export const PRIMARY_RGB = "rgb(255, 56, 92)";
+
+// CRITERIO: sección "Favoritos" en /cuenta (la issue #157 la llama "Mis favoritos": vale cualquiera).
+export const FAVORITES_SECTION = /favoritos/i;
+// SUPUESTO: estado vacío como el de "Mis reservas" ("Aún no tienes reservas").
+export const FAVORITES_EMPTY = "Aún no tienes favoritos";
+
+// CRITERIO: sin sesión, al pulsar el corazón, a /acceso.
+export const LOGIN_PATH = /\/acceso(\?|$)/;
+
+/** Ids de las experiencias guardadas por el actor. */
+export async function favoriteIds(actor: Actor): Promise<number[]> {
+  const res = await actor.get(FAVORITES_PATH);
+  expect(res.status(), "consultar mis favoritos").toBe(200);
+  return ((await res.json()) as { id: number }[]).map((experience) => experience.id);
+}
+
+/** Color de relleno del icono de un corazón. */
+export function heartFill(heart: Locator) {
+  return heart.locator("svg").evaluate((icon) => getComputedStyle(icon).fill);
+}
+
+// ─── US-022 · Valoraciones ──────────────────────────────────────────────────────────────
+
+// SUPUESTO (#148): POST con la reserva, la puntuación y el comentario.
+export const REVIEWS_PATH = "/api/reviews";
+export type ReviewInput = { reservationId: number; rating: number; comment: string };
+// SUPUESTO (#148): media, total y lista del más reciente al más antiguo.
+export const experienceReviewsPath = (experienceId: number) =>
+  `/api/experiences/${experienceId}/reviews`;
+export type ReviewSummary = {
+  average: number;
+  total: number;
+  reviews: { rating: number; comment: string; createdAt: string }[];
+};
+
+// SUPUESTO: códigos del 409 (CRITERIO: 409) y del 400 (CRITERIO: 400).
+export const REVIEW_NOT_ALLOWED = { error: "review_not_allowed" };
+export const ALREADY_REVIEWED = { error: "already_reviewed" };
+export const INVALID_RATING = { error: "invalid_rating" };
+export const INVALID_COMMENT = { error: "invalid_comment" };
+// CRITERIO: comentario de hasta 500 caracteres.
+export const MAX_COMMENT = 500;
+
+// CRITERIO (US-026 C3, mismo sprint): anular una reserva.
+export const cancelReservationPath = (reservationId: number) =>
+  `/api/reservations/${reservationId}/cancel`;
+
+// SUPUESTO (#158): en /cuenta, botón en la reserva, formulario en un diálogo.
+export const RATE_BUTTON = "Valorar experiencia";
+export const ratingOption = (stars: number) => `${stars} estrellas`;
+export const COMMENT_LABEL = "Comentario";
+export const SUBMIT_REVIEW = "Enviar valoración";
+// CRITERIO: la reserva se muestra como "Valorada".
+export const REVIEWED_LABEL = "Valorada";
+// SUPUESTO: el formulario explica un 409 por valoración repetida.
+export const ALREADY_REVIEWED_MESSAGE = /ya has valorado/i;
+// SUPUESTO (#158): bloque "Valoraciones" en /experiencias/$id con el rating-display de DESIGN.md.
+export const REVIEWS_SECTION = "Valoraciones";
+// SUPUESTO: total como lo pinta RatingDisplay ("12 reseñas") o como "12 valoraciones".
+export const reviewCountText = (total: number) => new RegExp(`^${total} (reseñas?|valoraciones?)$`);
+// SUPUESTO: media con formato es-ES y un decimal como mínimo, como RatingDisplay ("4,0").
+export const averageText = (average: number) =>
+  average.toLocaleString("es-ES", { minimumFractionDigits: 1, maximumFractionDigits: 2 });
+
+export type FinishedReservation = {
+  id: number;
+  experienceId: number;
+  experienceTitle: string;
+  serviceAt: string;
+  status: "confirmed";
+};
+
+/*
+ * PETICIÓN AL EQUIPO (US-022). Valorar exige una reserva confirmed con service_at <= now.
+ * Desde fuera no hay forma legítima de conseguirla al momento (comprobado contra dev el
+ * 12-12-2026): la API rechaza crear o editar un anuncio con fecha pasada (400
+ * service_at_in_past), no admite segundos (400 invalid_service_at) y lo mínimo es el minuto
+ * siguiente, así que habría que esperar hasta 60 s a que pase el servicio. Un seed fijo no
+ * sirve: cada reserva solo se valora una vez y los tests se repiten.
+ *
+ * Se pide una ruta solo para dev y staging (nunca en producción, APP_ENV), que con la sesión
+ * del cliente cree un anuncio ficticio ya realizado y una reserva confirmed suya:
+ *   POST /api/qa/finished-reservation  →  201 { id, experienceId, experienceTitle, serviceAt,
+ *                                             status: "confirmed", ... } (forma de /api/reservations)
+ * Si el equipo prefiere otra vía (seed por test, reloj inyectable…), solo cambia este helper.
+ */
+export const QA_FINISHED_RESERVATION_PATH = "/api/qa/finished-reservation";
+
+type Fixtures = {
+  /** Un cliente nuevo con una reserva confirmed cuyo servicio ya ha pasado. */
+  finishedReservation: () => Promise<{ client: Actor; reservation: FinishedReservation }>;
+};
+
+// ─── US-029 · Sugerencias ───────────────────────────────────────────────────────────────
+
+// SUPUESTO (#150): lista de resúmenes como los del catálogo, también si :id ya no está disponible.
+export const suggestionsPath = (experienceId: number) =>
+  `/api/experiences/${experienceId}/suggestions`;
+// CRITERIO: sección "También te puede interesar" con hasta 3 tarjetas.
+export const SUGGESTIONS_SECTION = "También te puede interesar";
+export const MAX_SUGGESTIONS = 3;
+// Pantalla de no disponible y salida al catálogo: los textos que ya usa /experiencias/$id.
+export const NOT_AVAILABLE_TITLE = "Esta experiencia ya no está disponible";
+export const CATALOG_LINK = "Ver experiencias disponibles";
+
+/** Ids de las sugerencias que devuelve la API para una experiencia. */
+export async function suggestionIds(actor: Actor, experienceId: number): Promise<number[]> {
+  const res = await actor.get(suggestionsPath(experienceId));
+  expect(res.status(), "consultar las sugerencias").toBe(200);
+  const body: unknown = await res.json();
+  expect(Array.isArray(body), "las sugerencias son una lista").toBe(true);
+  return (body as { id: number }[]).map((experience) => experience.id);
+}
+
+// ─── Fixture ────────────────────────────────────────────────────────────────────────────
+
+export const test = base.extend<Fixtures>({
+  finishedReservation: async ({ signUp }, use) => {
+    await use(async () => {
+      const client = await signUp("client");
+      const res = await client.post(QA_FINISHED_RESERVATION_PATH);
+      expect(
+        res.status(),
+        `el entorno necesita ${QA_FINISHED_RESERVATION_PATH} (petición al equipo, ver support/sprint-3-catalogo.ts)`,
+      ).toBe(201);
+      const reservation = (await res.json()) as FinishedReservation;
+      expect(reservation.status, "reserva confirmada").toBe("confirmed");
+      expect(
+        new Date(reservation.serviceAt).getTime(),
+        "servicio ya realizado",
+      ).toBeLessThanOrEqual(Date.now());
+      return { client, reservation };
+    });
+  },
+});
+
+export { expect };
