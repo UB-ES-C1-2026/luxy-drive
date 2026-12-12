@@ -1,3 +1,4 @@
+import type { Actor } from "../support/actors";
 import {
   BROKEN_IMAGE_URL,
   CARD_ASPECT,
@@ -22,11 +23,18 @@ import {
 } from "../support/sprint-3-catalogo";
 
 // US-015 · Mostrar imágenes de la experiencia — https://trello.com/c/Bfgprfev
-// Contrato supuesto (campo, textos, imagen por defecto): support/sprint-3-catalogo.ts.
+// Contrato: support/sprint-3-catalogo.ts (issues #143 y #144).
 
 type WithImage = { id: number; title: string } & Record<string, unknown>;
 
-test("US-015 · C1 · La imagen guardada se ve en las tarjetas y en el detalle", async ({
+/** El anuncio propio sigue sin imagen: el cambio rechazado no se ha guardado. */
+async function expectImageNotSaved(provider: Actor, listingId: number, when: string) {
+  const own = await provider.get(`/api/provider/experiences/${listingId}`);
+  expect(own.status(), "consultar el anuncio propio").toBe(200);
+  expect(await own.json(), `sin imagen guardada ${when}`).toHaveProperty(IMAGE_URL_FIELD, null);
+}
+
+test("US-015 · C1 · La imagen segura indicada al crear o editar se ve en el catálogo, las ofertas y el detalle", async ({
   signUp,
   visitor,
   baseURL,
@@ -73,7 +81,7 @@ test("US-015 · C1 · La imagen guardada se ve en las tarjetas y en el detalle",
   );
 });
 
-test("US-015 · C2 · Sin imagen o si falla, se ve la de la categoría sin romper el layout", async ({
+test("US-015 · C2 · Sin imagen propia o si no carga, se ve la de su categoría sin iconos rotos ni saltos", async ({
   signUp,
   visitor,
 }) => {
@@ -92,7 +100,6 @@ test("US-015 · C2 · Sin imagen o si falla, se ve la de la categoría sin rompe
   );
 
   const page = await visitor.context.newPage();
-  await page.setViewportSize(MOBILE);
   // La imagen rota falla siempre y al momento, sin depender de la red.
   await page.route(BROKEN_IMAGE_URL, (route) => route.abort());
   const fallback = new RegExp(`${categoryFallbackImage(QA_CATEGORY)}$`);
@@ -102,8 +109,8 @@ test("US-015 · C2 · Sin imagen o si falla, se ve la de la categoría sin rompe
     const photo = page.getByRole("main").getByRole("img").first();
     await expect(photo, `detalle de ${listing.title}`).toHaveAttribute("src", fallback);
     await expectImageLoaded(photo, `detalle de ${listing.title}`);
+    // Sin saltos visuales: la caja de la foto conserva su proporción.
     await expectAspect(photo, DETAIL_ASPECT, `detalle de ${listing.title}`);
-    await expectNoHorizontalScroll(page, `detalle de ${listing.title}`);
   }
 
   await page.goto("/experiencias");
@@ -113,10 +120,9 @@ test("US-015 · C2 · Sin imagen o si falla, se ve la de la categoría sin rompe
     await expectImageLoaded(photo, `tarjeta de ${listing.title}`);
     await expectAspect(photo, CARD_ASPECT, `tarjeta de ${listing.title}`);
   }
-  await expectNoHorizontalScroll(page, "catálogo");
 });
 
-test("US-015 · C3 · Una URL inválida o con esquema no permitido se rechaza con 400 invalid_image_url", async ({
+test("US-015 · C3 · Una dirección inválida o no segura no se guarda y se pide corregirla", async ({
   signUp,
 }) => {
   const provider = await signUp("provider");
@@ -136,6 +142,7 @@ test("US-015 · C3 · Una URL inválida o con esquema no permitido se rechaza co
     expect(edited.status(), `editar con ${url}`).toBe(400);
     expect(await edited.json(), `editar con ${url}`).toEqual(INVALID_IMAGE_URL);
   }
+  await expectImageNotSaved(provider, draft.id, "tras los intentos por la API");
 
   // El formulario del proveedor muestra el error en español junto al campo.
   const page = await provider.context.newPage();
@@ -148,16 +155,21 @@ test("US-015 · C3 · Una URL inválida o con esquema no permitido se rechaza co
   await expect(field, "mensaje de error junto al campo").toHaveAccessibleDescription(
     IMAGE_URL_ERROR,
   );
+  await expectImageNotSaved(provider, draft.id, "tras el intento desde el formulario");
 });
 
-test("US-015 · C4 · Las imágenes tienen alt descriptivo y su relación de aspecto en móvil", async ({
+test("US-015 · C4 · A 375 px las fotos mantienen su proporción, tienen texto alternativo y no hay scroll horizontal", async ({
   signUp,
   visitor,
   baseURL,
 }) => {
   if (!baseURL) throw new Error("Falta baseURL en playwright.config.ts");
   const provider = await signUp("provider");
-  const listing = await publishListingWith(provider, { [IMAGE_URL_FIELD]: realImageUrl(baseURL) });
+  const image = realImageUrl(baseURL);
+  const listing = await publishListingWith(provider, { [IMAGE_URL_FIELD]: image });
+  const detail = await visitor.get(`/api/experiences/${listing.id}`);
+  expect(detail.status(), "consultar el detalle").toBe(200);
+  expect(await detail.json(), "detalle con la imagen").toHaveProperty(IMAGE_URL_FIELD, image);
 
   const page = await visitor.context.newPage();
   await page.setViewportSize(MOBILE);

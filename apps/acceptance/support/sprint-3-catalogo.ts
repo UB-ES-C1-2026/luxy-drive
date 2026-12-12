@@ -5,12 +5,13 @@ import { type Actor, test as base, expect, inDays, type Listing, madridLocal } f
 /*
  * Contrato de US-015, US-017, US-022 y US-029 (Sprint 3) para los tests de aceptación.
  *
- * Los criterios de Trello fijan algunos códigos y textos; los endpoints, los campos JSON y
- * casi todos los textos de interfaz no. Todo lo que usan los tests está aquí:
- *   // CRITERIO: viene literal de Trello (o de DESIGN.md, que citan los criterios).
- *   // SUPUESTO: lo ha elegido QA siguiendo las convenciones de la API y las issues
- *                #143, #146, #148, #150, #157, #158 y #159. Si el equipo decide otro
- *                contrato, se cambia solo en este fichero.
+ * Desde la reescritura de los criterios (12-12-2026) las tarjetas de Trello ya no citan rutas
+ * ni códigos de error: eso lo fijan las issues de API y de pantalla (#143/#144, #146/#157,
+ * #148/#158 y #150/#159). Todo lo que usan los tests está aquí:
+ *   // CRITERIO: viene literal de Trello (o de DESIGN.md).
+ *   // ISSUE #n: lo fija la issue de API o de pantalla de la historia.
+ *   // SUPUESTO: lo ha elegido QA siguiendo las convenciones de la API; no lo fija nadie. Si el
+ *                equipo decide otro contrato, se cambia solo en este fichero.
  *   // PETICIÓN: algo que el entorno tiene que ofrecer y hoy no ofrece.
  */
 
@@ -91,10 +92,12 @@ export function cardOf(scope: Page | Locator, title: string) {
 
 // ─── US-015 · Imágenes ──────────────────────────────────────────────────────────────────
 
-// SUPUESTO: campo camelCase al crear o editar el anuncio, y en catálogo, ofertas y detalle (#143).
+// ISSUE #143: catálogo, ofertas y detalle devuelven imageUrl (columna image_url, nullable).
+// SUPUESTO: el mismo campo al crear o editar el anuncio.
 export const IMAGE_URL_FIELD = "imageUrl";
 
-// CRITERIO: "la API responde 400 invalid_image_url".
+// ISSUE #143: una URL insegura o mal formada se rechaza con 400 invalid_image_url. Son seguras
+// las que empiezan por https:// o /images/.
 export const INVALID_IMAGE_URL = { error: "invalid_image_url" };
 
 // SUPUESTO: la imagen por defecto de la categoría es la que la web ya usa hoy en las tarjetas.
@@ -112,10 +115,12 @@ export const realImageUrl = (baseURL: string) =>
 // como el resto de pasos.
 export const IMAGE_STEP_LABEL = "Imagen";
 
-// SUPUESTO: el error en español explica el formato admitido, así que menciona "https://".
+// SUPUESTO: el error en español explica el formato admitido, así que menciona "https://"
+// (CRITERIO: «un mensaje claro indicando que debe corregir la dirección»).
 export const IMAGE_URL_ERROR = /https:\/\//;
 
-// CRITERIO (DESIGN.md, listing-card): la foto de la tarjeta es 1:1.
+// CRITERIO (DESIGN.md, listing-card): la foto de la tarjeta es 1:1. El criterio C4 pide que
+// «mantengan su proporción sin deformarse».
 export const CARD_ASPECT = 1;
 // SUPUESTO (packages/ui, ListingPhoto aspect="landscape"): la foto del detalle es 4:3.
 // DESIGN.md no fija la relación de aspecto del detalle.
