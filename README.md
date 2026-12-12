@@ -58,6 +58,8 @@ En local, D1 se simula en `apps/api/.wrangler/`: no hace falta cuenta de Cloudfl
 | `pnpm typecheck` | TypeScript en todos los paquetes |
 | `pnpm test` | Tests (la API usa Vitest dentro del runtime de Workers) |
 | `pnpm acceptance` | Tests de aceptación con Playwright contra dev (ver [Tests de aceptación](#tests-de-aceptación-tr-009)) |
+| `pnpm coverage` | Los mismos tests midiendo coverage; falla si la API baja de su umbral (ver [Plan de QA](docs/qa/plan-qa-sprint-3.md)) |
+| `pnpm traceability` | Matriz criterio de aceptación → test, con el % de criterios cubiertos |
 | `pnpm build` | Build del front |
 | `pnpm db:new <nombre>` | Crea una migración D1 en `apps/api/migrations/` |
 
@@ -78,7 +80,8 @@ También desde Actions → **Acceptance tests** (manual, contra dev o staging): 
 - **Cada test crea sus datos** por la API (cuentas `qa-…@luxydrive.test` y anuncios `QA · …`), así que no depende del seed ni del orden, y retira sus anuncios al terminar.
 - **Nunca contra producción:** la configuración lo rechaza.
 - **API antes que pantalla.** Si el criterio es una regla («no puede retirar el anuncio de otro»), el test llama a la API; el navegador solo se usa cuando el criterio habla de lo que ve la persona. Las variantes y los casos de error de cada endpoint siguen en `apps/api/test/`.
-- Para una historia nueva: `apps/acceptance/tests/us-0XX.spec.ts`, con los helpers de `support/actors.ts`.
+- Para una historia nueva: `apps/acceptance/tests/us-0XX.spec.ts`, con los helpers de `support/actors.ts`, y su entrada en `apps/acceptance/stories.json` (identificador, sprint, tarjeta de Trello y número de criterios).
+- **Trazabilidad:** `pnpm traceability` cruza ese inventario con los títulos de los tests y dice qué criterios no tienen test. La CI lo publica en el resumen de cada PR, y el workflow **Acceptance tests** añade el PASS/FAIL de cada criterio. Las métricas y los objetivos de QA están en el [Plan de QA](docs/qa/plan-qa-sprint-3.md).
 
 ## Estrategia de ramas
 
