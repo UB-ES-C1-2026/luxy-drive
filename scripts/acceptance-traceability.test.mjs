@@ -3,8 +3,10 @@ import test from "node:test";
 import {
   buildMatrix,
   criteriaInSpec,
+  renderDetail,
   renderMarkdown,
   resultsByCriterion,
+  testsInSpec,
 } from "./acceptance-traceability.mjs";
 
 const stories = [
@@ -61,4 +63,27 @@ test("a criterion passes only if every test carrying it passes", () => {
   const markdown = renderMarkdown(buildMatrix(stories, tested, results));
   assert.match(markdown, /Criterios con test: 4\/4 \(100\.0 %\)/);
   assert.match(markdown, /Criterios en PASS: 1\/4 \(25\.0 %\)/);
+});
+
+test("the detail has one row per criterion with its test and state", () => {
+  const source = `
+    test("US-018 · C1 · El cliente solicita", async () => {});
+    test("US-018 · C2 · Solo una queda confirmada", async ({
+      signUp,
+    }) => {});
+  `;
+  const tests = testsInSpec(source).map((found) => ({ ...found, file: "us-018.spec.ts" }));
+  assert.deepEqual(
+    tests.map((found) => found.title),
+    ["El cliente solicita", "Solo una queda confirmada"],
+  );
+
+  const results = new Map([
+    ["US-018 · C1", "PASS"],
+    ["US-018 · C2", "FAIL"],
+  ]);
+  const lines = renderDetail(stories.slice(0, 1), tests, results).split("\n");
+  assert.match(lines[2], /US-018.*\| C1 \| `us-018\.spec\.ts` · El cliente solicita \| PASS \|/);
+  assert.match(lines[3], /\| C2 \| .*Solo una queda confirmada \| FAIL \|/);
+  assert.match(lines[4], /\| C3 \| — \| sin test \|/);
 });

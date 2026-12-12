@@ -175,6 +175,27 @@
     "criteria": 4
   },
   {
+    "id": "US-023",
+    "title": "Escribirse sobre una reserva",
+    "sprint": 3,
+    "trello": "https://trello.com/c/aqYiOgGV",
+    "criteria": 4
+  },
+  {
+    "id": "US-024",
+    "title": "Enterarme de un cambio en mi reserva",
+    "sprint": 3,
+    "trello": "https://trello.com/c/X0Abzffy",
+    "criteria": 4
+  },
+  {
+    "id": "US-025",
+    "title": "Resolver la verificación de un proveedor",
+    "sprint": 3,
+    "trello": "https://trello.com/c/vO1rdTbI",
+    "criteria": 4
+  },
+  {
     "id": "US-026",
     "title": "Anular una reserva que todavía se puede cancelar",
     "sprint": 3,
@@ -182,17 +203,38 @@
     "criteria": 4
   },
   {
+    "id": "US-027",
+    "title": "Invitar a compartir una experiencia",
+    "sprint": 3,
+    "trello": "https://trello.com/c/UO8Qpwpi",
+    "criteria": 4
+  },
+  {
     "id": "US-028",
     "title": "Unirse a una experiencia abierta",
     "sprint": 3,
     "trello": "https://trello.com/c/eaJNcowL",
-    "criteria": 4
+    "criteria": 5
   },
   {
     "id": "US-029",
     "title": "Ver experiencias sugeridas",
     "sprint": 3,
     "trello": "https://trello.com/c/Kw7IgPt7",
-    "criteria": 3
+    "criteria": 4
+  },
+  {
+    "id": "US-030",
+    "title": "Ocultar un contenido denunciado",
+    "sprint": 3,
+    "trello": "https://trello.com/c/al56Wr8J",
+    "criteria": 4
+  },
+  {
+    "id": "US-031",
+    "title": "Verificar mi identidad como cliente",
+    "sprint": 3,
+    "trello": "https://trello.com/c/uwgTUwQn",
+    "criteria": 4
   }
 ]

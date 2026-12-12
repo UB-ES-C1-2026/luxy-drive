@@ -4,6 +4,7 @@
 //   node scripts/acceptance-traceability.mjs                    matriz y % de criterios con test
 //   node scripts/acceptance-traceability.mjs --strict           además falla si falta o sobra alguno
 //   node scripts/acceptance-traceability.mjs --results r.json   añade PASS/FAIL del informe JSON de Playwright
+//   node scripts/acceptance-traceability.mjs --detail --sprint 3   una fila por criterio: historia, test y estado
 //
 // El inventario de historias y su número de criterios (los de Trello) está en
 // apps/acceptance/stories.json.
@@ -19,6 +20,43 @@ export function criteriaInSpec(source) {
     found.push(`${match[1]} · C${Number(match[2])}`);
   }
   return found;
+}
+
+/** Los mismos tests con su título, para la matriz por criterio. */
+export function testsInSpec(source) {
+  const found = [];
+  for (const match of source.matchAll(
+    /\btest\(\s*["'`]((?:US|JS)-\d{3}) · C(\d+) · ([^\n]*?)["'`],\s*(?:\n|async)/g,
+  )) {
+    found.push({ key: `${match[1]} · C${Number(match[2])}`, title: match[3] });
+  }
+  return found;
+}
+
+/**
+ * Una fila por criterio de aceptación: historia, criterio, test que lo comprueba y estado
+ * (PASS o FAIL si hay resultados; «con test» o «sin test» si no).
+ */
+export function renderDetail(stories, tests, results) {
+  const line = (cells) => `| ${cells.join(" | ")} |`;
+  const rows = [];
+  for (const story of stories) {
+    for (let n = 1; n <= story.criteria; n++) {
+      const key = `${story.id} · C${n}`;
+      const test = tests.find((candidate) => candidate.key === key);
+      const state = test ? (results?.get(key) ?? "con test") : "sin test";
+      rows.push(
+        line([
+          n === 1 ? `[${story.id}](${story.trello}) · ${story.title}` : "",
+          `C${n}`,
+          test ? `\`${test.file}\` · ${test.title}` : "—",
+          state,
+        ]),
+      );
+    }
+  }
+  const header = ["Historia", "Criterio", "Test", "Estado"];
+  return [line(header), line(header.map(() => "---")), ...rows, ""].join("\n");
 }
 
 /** PASS o FAIL por criterio a partir del informe JSON de Playwright. */
@@ -128,8 +166,20 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     ? resultsByCriterion(JSON.parse(readFileSync(resultsFile, "utf8")))
     : null;
 
-  const matrix = buildMatrix(stories, tested, results);
-  const markdown = renderMarkdown(matrix);
+  const sprint = args.includes("--sprint") ? Number(args[args.indexOf("--sprint") + 1]) : null;
+  const selected = sprint === null ? stories : stories.filter((story) => story.sprint === sprint);
+  const matrix = buildMatrix(selected, tested, results);
+  // Con --sprint, los tests de los demás sprints no son huérfanos.
+  if (sprint !== null) matrix.orphans = [];
+  let markdown = renderMarkdown(matrix);
+  if (args.includes("--detail")) {
+    const tests = readdirSync(dir)
+      .filter((file) => file.endsWith(".spec.ts"))
+      .flatMap((file) =>
+        testsInSpec(readFileSync(`${dir}/${file}`, "utf8")).map((test) => ({ ...test, file })),
+      );
+    markdown += `\n### Detalle por criterio\n\n${renderDetail(selected, tests, results)}`;
+  }
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, markdown);
   console.log(markdown);
 

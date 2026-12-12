@@ -36,13 +36,13 @@ Si la Product Owner añade, quita o reordena criterios en Trello, se actualiza `
 
 ## 4. Métricas y objetivos
 
-Línea base medida el 12-dic-2026 sobre `staging` (commit `75b0c60`) y dev.
+Línea base medida el 12-dic-2026 sobre `staging` (commit `75b0c60`) y dev. El inventario tiene 118 criterios: 7 del Sprint 0, 42 del Sprint 1, 16 del Sprint 2 y 53 del Sprint 3 (13 historias).
 
 | Métrica | Cómo se mide | Línea base | Objetivo para la entrega |
 | --- | --- | --- | --- |
-| Criterios de aceptación con test | `pnpm traceability` | 16 de 92 (17,4 %): solo el Sprint 2 | 92 de 92 (100 %) |
+| Criterios de aceptación con test | `pnpm traceability` | 16 de 118 (13,6 %): solo el Sprint 2 | 118 de 118 (100 %) |
 | Criterios en PASS, Sprints 0–2 (regresión) | Workflow **Acceptance tests** contra dev y staging | 16 de 16 medidos; 49 sin test | 65 de 65 |
-| Criterios en PASS, Sprint 3 | Igual | 0 de 27 (sin implementar) | 100 % de los criterios de cada historia que entre en la release |
+| Criterios en PASS, Sprint 3 | Igual | 0 de 53 (13 historias sin implementar) | 100 % de los criterios de cada historia que entre en la release |
 | Coverage de la API: líneas | `pnpm coverage` | 95,6 % | ≥ 90 % (umbral en CI) |
 | Coverage de la API: ramas | `pnpm coverage` | 88,1 % | ≥ 85 % (umbral en CI) |
 | Coverage de la API: funciones | `pnpm coverage` | 100 % | ≥ 95 % (umbral en CI) |
@@ -83,6 +83,7 @@ Si un criterio falla, la historia vuelve a In Progress con el criterio y la evid
 ```bash
 pnpm coverage                          # tests + coverage; falla si la API baja del umbral
 pnpm traceability                      # matriz criterio → test
+pnpm traceability --detail --sprint 3  # una fila por criterio del sprint: historia, test y estado
 pnpm acceptance                        # aceptación contra dev
 pnpm acceptance us-026                 # solo una historia
 
