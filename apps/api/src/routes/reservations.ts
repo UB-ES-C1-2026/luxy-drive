@@ -18,7 +18,9 @@ export type ReservationRow = {
 // Every reservation query starts here, so client and provider see the same shape (SP-003).
 export const RESERVATION_SELECT = `SELECT reservations.id, reservations.experience_id,
          experiences.title, experiences.service_at, reservations.price_cents,
-         reservations.status, reservations.created_at, users.name AS client_name
+         CASE WHEN reservations.cancelled_at IS NOT NULL THEN 'cancelled'
+              ELSE reservations.status END AS status,
+         reservations.created_at, users.name AS client_name
   FROM reservations
   JOIN experiences ON experiences.id = reservations.experience_id
   JOIN users ON users.id = reservations.client_id`;
@@ -123,7 +125,7 @@ export const reservations = new Hono<AuthEnv>()
       try {
         const updated = await c.env.DB.prepare(
           `UPDATE reservations
-           SET status = 'cancelled', decided_at = COALESCE(decided_at, ?)
+           SET status = 'rejected', cancelled_at = ?, decided_at = COALESCE(decided_at, ?)
            WHERE id = ? AND client_id = ?
              AND (
                status = 'pending'
@@ -138,7 +140,7 @@ export const reservations = new Hono<AuthEnv>()
              )
            RETURNING id`,
         )
-          .bind(now, id, clientId, minServiceAt)
+          .bind(now, now, id, clientId, minServiceAt)
           .first<{ id: number }>();
 
         if (!updated) {
