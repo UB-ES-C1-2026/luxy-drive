@@ -78,6 +78,7 @@ it("lists only the session client's reservations with their current status, soon
       currency: "EUR",
       status: "pending",
       createdAt: new Date((now - 100) * 1000).toISOString(),
+      review: null,
     },
     {
       id: expect.any(Number),
@@ -88,6 +89,7 @@ it("lists only the session client's reservations with their current status, soon
       currency: "EUR",
       status: "rejected",
       createdAt: new Date((now - 300) * 1000).toISOString(),
+      review: null,
     },
   ]);
 });

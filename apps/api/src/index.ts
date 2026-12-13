@@ -6,6 +6,7 @@ import { offers } from "./routes/offers";
 import { provider } from "./routes/provider";
 import { providerReservations } from "./routes/provider-reservations";
 import { reservations } from "./routes/reservations";
+import { reviews } from "./routes/reviews";
 
 const app = new Hono<{ Bindings: Bindings }>().basePath("/api");
 
@@ -17,6 +18,7 @@ const routes = app
   .route("/provider/reservations", providerReservations)
   .route("/provider", provider)
   .route("/reservations", reservations)
+  .route("/reviews", reviews)
   .get("/health", async (c) => {
     try {
       await c.env.DB.prepare("SELECT 1").first();

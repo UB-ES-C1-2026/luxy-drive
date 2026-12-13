@@ -13,15 +13,21 @@ export type ReservationRow = {
   status: "pending" | "confirmed" | "rejected";
   created_at: number;
   client_name: string;
+  review_rating: number | null;
+  review_comment: string | null;
+  reviewed_at: number | null;
 };
 
 // Every reservation query starts here, so client and provider see the same shape (SP-003).
 export const RESERVATION_SELECT = `SELECT reservations.id, reservations.experience_id,
          experiences.title, experiences.service_at, reservations.price_cents,
-         reservations.status, reservations.created_at, users.name AS client_name
+         reservations.status, reservations.created_at, users.name AS client_name,
+         reviews.rating AS review_rating, reviews.comment AS review_comment,
+         reviews.created_at AS reviewed_at
   FROM reservations
   JOIN experiences ON experiences.id = reservations.experience_id
-  JOIN users ON users.id = reservations.client_id`;
+  JOIN users ON users.id = reservations.client_id
+  LEFT JOIN reviews ON reviews.reservation_id = reservations.id`;
 
 export function toReservation(row: ReservationRow) {
   return {
@@ -33,6 +39,15 @@ export function toReservation(row: ReservationRow) {
     currency: "EUR" as const,
     status: row.status,
     createdAt: new Date(row.created_at * 1000).toISOString(),
+    // The client's review of this reservation (US-022), or null while it has none.
+    review:
+      row.review_rating === null || row.review_comment === null || row.reviewed_at === null
+        ? null
+        : {
+            rating: row.review_rating,
+            comment: row.review_comment,
+            createdAt: new Date(row.reviewed_at * 1000).toISOString(),
+          },
   };
 }
 
