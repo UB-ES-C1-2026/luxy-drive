@@ -10,7 +10,7 @@ export type ReservationRow = {
   title: string;
   service_at: number;
   price_cents: number;
-  status: "pending" | "confirmed" | "rejected";
+  status: "pending" | "confirmed" | "rejected" | "cancelled";
   created_at: number;
   client_name: string;
 };
@@ -39,6 +39,15 @@ export function toReservation(row: ReservationRow) {
 const requestBody = z.object({
   experienceId: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
 });
+
+const reservationParams = z.object({
+  id: z
+    .string()
+    .regex(/^[1-9]\d{0,14}$/)
+    .transform(Number),
+});
+
+const CANCELLATION_WINDOW_SECONDS = 24 * 60 * 60;
 
 // Client side of the reservations: the client is always the session user, never a field.
 export const reservations = new Hono<AuthEnv>()
@@ -99,4 +108,60 @@ export const reservations = new Hono<AuthEnv>()
     } catch {
       return c.json({ error: "internal_error" } as const, 500);
     }
-  });
+  })
+  // US-026.b: cancel an own pending reservation anytime, or a confirmed one >= 24h before service.
+  .patch(
+    "/:id/cancel",
+    zValidator("param", reservationParams, (result, c) => {
+      if (!result.success) return c.json({ error: "invalid_id" } as const, 400);
+    }),
+    async (c) => {
+      const { id } = c.req.valid("param");
+      const clientId = c.get("user").id;
+      const now = Math.floor(Date.now() / 1000);
+      const minServiceAt = now + CANCELLATION_WINDOW_SECONDS;
+      try {
+        const updated = await c.env.DB.prepare(
+          `UPDATE reservations
+           SET status = 'cancelled', decided_at = COALESCE(decided_at, ?)
+           WHERE id = ? AND client_id = ?
+             AND (
+               status = 'pending'
+               OR (
+                 status = 'confirmed'
+                 AND EXISTS (
+                   SELECT 1 FROM experiences
+                   WHERE experiences.id = reservations.experience_id
+                     AND experiences.service_at >= ?
+                 )
+               )
+             )
+           RETURNING id`,
+        )
+          .bind(now, id, clientId, minServiceAt)
+          .first<{ id: number }>();
+
+        if (!updated) {
+          const existing = await c.env.DB.prepare(
+            "SELECT client_id, status FROM reservations WHERE id = ?",
+          )
+            .bind(id)
+            .first<{ client_id: number; status: ReservationRow["status"] }>();
+          if (!existing) return c.json({ error: "not_found" } as const, 404);
+          if (existing.client_id !== clientId) return c.json({ error: "forbidden" } as const, 403);
+          if (existing.status === "confirmed") {
+            return c.json({ error: "cancellation_window_closed" } as const, 409);
+          }
+          return c.json({ error: "not_cancellable" } as const, 409);
+        }
+
+        const row = await c.env.DB.prepare(`${RESERVATION_SELECT} WHERE reservations.id = ?`)
+          .bind(updated.id)
+          .first<ReservationRow>();
+        if (!row) return c.json({ error: "internal_error" } as const, 500);
+        return c.json(toReservation(row), 200);
+      } catch {
+        return c.json({ error: "internal_error" } as const, 500);
+      }
+    },
+  );

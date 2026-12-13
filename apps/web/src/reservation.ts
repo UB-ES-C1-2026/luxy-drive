@@ -2,6 +2,7 @@ export const reservationStatusLabel = {
   pending: "Pendiente",
   confirmed: "Confirmada",
   rejected: "Rechazada",
+  cancelled: "Anulada",
 };
 
 export type ReservationStatus = keyof typeof reservationStatusLabel;
@@ -26,7 +27,10 @@ export function isReservationSummary(value: unknown): value is ReservationSummar
     typeof value.serviceAt === "string" &&
     Number.isFinite(Date.parse(value.serviceAt)) &&
     "status" in value &&
-    (value.status === "pending" || value.status === "confirmed" || value.status === "rejected")
+    (value.status === "pending" ||
+      value.status === "confirmed" ||
+      value.status === "rejected" ||
+      value.status === "cancelled")
   );
 }
 
