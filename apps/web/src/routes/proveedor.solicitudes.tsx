@@ -1,4 +1,13 @@
-import { Button, ButtonLink, EmptyState, Heading, Notice, Skeleton, Text } from "@luxydrive/ui";
+import {
+  Button,
+  ButtonLink,
+  EmptyState,
+  formatPriceCents,
+  Heading,
+  Notice,
+  Skeleton,
+  Text,
+} from "@luxydrive/ui";
 import { createFileRoute, createLink, redirect, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { ProviderOnly, ProviderPage, requireSession } from "../provider-page";
@@ -101,6 +110,10 @@ function ProviderRequests() {
                   <time dateTime={request.serviceAt}>
                     {formatReservationDate(request.serviceAt)}
                   </time>
+                  {request.seats !== undefined && request.seats > 1
+                    ? ` · ${request.seats} plazas`
+                    : ""}
+                  {request.price !== undefined ? ` · ${formatPriceCents(request.price)}` : ""}
                 </Text>
               </div>
               <div className="flex flex-wrap gap-2">

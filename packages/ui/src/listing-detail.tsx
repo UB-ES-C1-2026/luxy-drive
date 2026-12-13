@@ -1,7 +1,7 @@
 import { type FormEvent, type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "./button";
 import { BadgeCheck } from "./icons";
-import { cx, formatPrice } from "./utils";
+import { cx, formatPrice, formatPriceCents } from "./utils";
 
 export type AvatarProps = {
   name: string;
@@ -225,6 +225,8 @@ export type BookingCardProps = {
   price: number;
   /** "experiencia completa", "/ persona". */
   priceUnit: string;
+  /** Muestra siempre dos decimales (p. ej. precio por plaza). */
+  showCents?: boolean;
   originalPrice?: number;
   /** Línea bajo el precio (precio por persona, condiciones). */
   priceDetail?: ReactNode;
@@ -245,6 +247,7 @@ export type BookingCardProps = {
 export function BookingCard({
   price,
   priceUnit,
+  showCents = false,
   originalPrice,
   priceDetail,
   children,
@@ -270,10 +273,12 @@ export function BookingCard({
         {originalPrice !== undefined && (
           <span className="mr-2 text-body-md text-muted line-through">
             <span className="sr-only">Antes </span>
-            {formatPrice(originalPrice)}
+            {showCents ? formatPriceCents(originalPrice) : formatPrice(originalPrice)}
           </span>
         )}
-        <span className="text-display-md">{formatPrice(price)}</span>{" "}
+        <span className="text-display-md">
+          {showCents ? formatPriceCents(price) : formatPrice(price)}
+        </span>{" "}
         <span className="text-body-md">{priceUnit}</span>
       </p>
       {priceDetail && <div className="text-body-sm text-muted">{priceDetail}</div>}

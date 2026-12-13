@@ -10,6 +10,8 @@ export type ReservationSummary = {
   id: number;
   experienceTitle: string;
   serviceAt: string;
+  price?: number;
+  seats?: number;
   status: ReservationStatus;
 };
 

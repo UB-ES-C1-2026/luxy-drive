@@ -23,11 +23,13 @@ import {
   TextInput,
   TopNav,
   TopNavLink,
+  Users,
 } from "@luxydrive/ui";
 import { createFileRoute, createLink, Link, useRouter } from "@tanstack/react-router";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { AccountNav } from "../account-nav";
 import { client } from "../api";
+import { seatsLeftLabel } from "../shared-seats";
 
 const categories = ["jet", "yacht", "camper"] as const satisfies readonly ListingCategory[];
 
@@ -181,24 +183,41 @@ function Catalog() {
   return (
     <CatalogPage subtitle={count === 1 ? "1 experiencia" : `${count} experiencias`}>
       <ListingGrid>
-        {experiences.map((experience) => (
-          <li key={experience.id}>
-            <ListingCard
-              category={experience.category}
-              image={{
-                src: `/images/${experience.category}.jpg`,
-                alt: categoryLabel[experience.category],
-              }}
-              badge={offerBadge[experience.offerType]}
-              title={experience.title}
-              href={`/experiencias/${experience.id}`}
-              location={`${categoryLabel[experience.category]} · ${experience.location}`}
-              dates={serviceDate.format(new Date(experience.serviceAt))}
-              price={experience.price}
-              priceUnit={experience.priceUnit}
-            />
-          </li>
-        ))}
+        {experiences.map((experience) => {
+          const isShared = experience.bookingMode === "shared";
+          const primaryBadge = offerBadge[experience.offerType];
+          const cardBadge =
+            primaryBadge || isShared ? (
+              <div className="flex flex-wrap gap-1.5">
+                {primaryBadge}
+                {isShared && (
+                  <OfferBadge icon={<Users aria-hidden />}>Experiencia compartida</OfferBadge>
+                )}
+              </div>
+            ) : undefined;
+          const dateText = serviceDate.format(new Date(experience.serviceAt));
+          return (
+            <li key={experience.id}>
+              <ListingCard
+                category={experience.category}
+                image={{
+                  src: `/images/${experience.category}.jpg`,
+                  alt: categoryLabel[experience.category],
+                }}
+                badge={cardBadge}
+                title={experience.title}
+                href={`/experiencias/${experience.id}`}
+                location={`${categoryLabel[experience.category]} · ${experience.location}`}
+                dates={
+                  isShared ? `${dateText} · ${seatsLeftLabel(experience.availableSeats)}` : dateText
+                }
+                price={isShared ? experience.pricePerSeat : experience.price}
+                priceUnit={isShared ? "por plaza" : experience.priceUnit}
+                showCents={isShared}
+              />
+            </li>
+          );
+        })}
       </ListingGrid>
     </CatalogPage>
   );

@@ -12,6 +12,8 @@ import {
   Text,
   TextArea,
   TextInput,
+  User,
+  Users,
 } from "@luxydrive/ui";
 import type { InferResponseType } from "hono/client";
 import { type FormEvent, type ReactNode, useState } from "react";
@@ -33,6 +35,18 @@ const categoryIcon: Record<ListingCategory, ReactNode> = {
   camper: <Caravan aria-hidden />,
 };
 
+export type BookingMode = "private" | "shared";
+
+export const bookingModeLabel: Record<BookingMode, string> = {
+  private: "Experiencia privada completa",
+  shared: "Experiencia abierta por plazas",
+};
+
+const bookingModeIcon: Record<BookingMode, ReactNode> = {
+  private: <User aria-hidden />,
+  shared: <Users aria-hidden />,
+};
+
 type Step = {
   field:
     | "title"
@@ -40,10 +54,11 @@ type Step = {
     | "vehicle"
     | "location"
     | "capacity"
+    | "bookingMode"
     | "price"
     | "serviceAt"
     | "description";
-  kind: "text" | "choice" | "number" | "price" | "datetime" | "long";
+  kind: "text" | "choice" | "bookingMode" | "number" | "price" | "datetime" | "long";
   /** Etiqueta corta, para el resumen. */
   label: string;
   question: string;
@@ -130,6 +145,17 @@ export const steps: Step[] = [
     show: (draft) => (draft.capacity === null ? "" : `Hasta ${draft.capacity} personas`),
   },
   {
+    field: "bookingMode",
+    kind: "bookingMode",
+    label: "Modalidad",
+    question: "¿Cómo se reserva esta experiencia?",
+    help: "Puedes ofrecerla como experiencia privada completa o abierta por plazas.",
+    invalid: "Elige una modalidad de la lista.",
+    valid: (value) => !value || value in bookingModeLabel,
+    read: (draft) => draft.bookingMode,
+    show: (draft) => bookingModeLabel[draft.bookingMode],
+  },
+  {
     field: "price",
     kind: "price",
     label: "Precio",
@@ -173,6 +199,7 @@ const errorField: Record<string, Step["field"]> = {
   invalid_vehicle: "vehicle",
   invalid_location: "location",
   invalid_capacity: "capacity",
+  invalid_booking_mode: "bookingMode",
   invalid_price: "price",
   invalid_service_at: "serviceAt",
   service_at_in_past: "serviceAt",
@@ -335,6 +362,21 @@ export function DraftStep({
           value={value}
           onChange={(next) => {
             // Como en un formulario conversacional: elegir ya responde y pasa a la siguiente.
+            setValue(next);
+            void save(next, false);
+          }}
+        />
+      ) : step.kind === "bookingMode" ? (
+        <ChoiceCards
+          label={step.question}
+          className="sm:grid-cols-2"
+          options={(Object.keys(bookingModeLabel) as BookingMode[]).map((mode) => ({
+            value: mode,
+            label: bookingModeLabel[mode],
+            icon: bookingModeIcon[mode],
+          }))}
+          value={value || "private"}
+          onChange={(next) => {
             setValue(next);
             void save(next, false);
           }}

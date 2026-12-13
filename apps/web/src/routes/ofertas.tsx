@@ -17,11 +17,13 @@ import {
   Text,
   TextLink,
   TopNav,
+  Users,
 } from "@luxydrive/ui";
 import { createFileRoute, createLink, Link, useRouter } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { AccountNav } from "../account-nav";
 import { client } from "../api";
+import { seatsLeftLabel } from "../shared-seats";
 
 export const Route = createFileRoute("/ofertas")({
   loader: async () => {
@@ -93,22 +95,38 @@ function Offers() {
   return (
     <OffersPage subtitle={count === 1 ? "1 oferta activa" : `${count} ofertas activas`}>
       <ListingGrid>
-        {offers.map((offer) => (
-          <li key={offer.id}>
-            <ListingCard
-              category={offer.category}
-              image={{ src: `/images/${offer.category}.jpg`, alt: categoryLabel[offer.category] }}
-              badge={offerBadge[offer.offerType]}
-              title={offer.title}
-              href={`/experiencias/${offer.id}`}
-              location={`${categoryLabel[offer.category]} · ${offer.location} · ${serviceDate.format(new Date(offer.serviceAt))}`}
-              dates={`Oferta hasta el ${expiryDate.format(new Date(offer.offerExpiresAt))}`}
-              price={offer.price}
-              originalPrice={offer.originalPrice}
-              priceUnit={offer.priceUnit}
-            />
-          </li>
-        ))}
+        {offers.map((offer) => {
+          const isShared = offer.bookingMode === "shared";
+          const expiryText = `Oferta hasta el ${expiryDate.format(new Date(offer.offerExpiresAt))}`;
+          return (
+            <li key={offer.id}>
+              <ListingCard
+                category={offer.category}
+                image={{ src: `/images/${offer.category}.jpg`, alt: categoryLabel[offer.category] }}
+                badge={
+                  isShared ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      {offerBadge[offer.offerType]}
+                      <OfferBadge icon={<Users aria-hidden />}>Experiencia compartida</OfferBadge>
+                    </div>
+                  ) : (
+                    offerBadge[offer.offerType]
+                  )
+                }
+                title={offer.title}
+                href={`/experiencias/${offer.id}`}
+                location={`${categoryLabel[offer.category]} · ${offer.location} · ${serviceDate.format(new Date(offer.serviceAt))}`}
+                dates={
+                  isShared ? `${expiryText} · ${seatsLeftLabel(offer.availableSeats)}` : expiryText
+                }
+                price={isShared ? offer.pricePerSeat : offer.price}
+                originalPrice={isShared ? undefined : offer.originalPrice}
+                priceUnit={isShared ? "por plaza" : offer.priceUnit}
+                showCents={isShared}
+              />
+            </li>
+          );
+        })}
       </ListingGrid>
     </OffersPage>
   );

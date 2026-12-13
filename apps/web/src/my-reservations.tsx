@@ -1,4 +1,12 @@
-import { Button, EmptyState, Heading, Notice, Skeleton, Text } from "@luxydrive/ui";
+import {
+  Button,
+  EmptyState,
+  formatPriceCents,
+  Heading,
+  Notice,
+  Skeleton,
+  Text,
+} from "@luxydrive/ui";
 import { useRouter } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { client } from "./api";
@@ -103,6 +111,10 @@ export function MyReservations() {
                     <time dateTime={request.serviceAt}>
                       {formatReservationDate(request.serviceAt)}
                     </time>
+                    {request.seats !== undefined && request.seats > 1
+                      ? ` · ${request.seats} plazas`
+                      : ""}
+                    {request.price !== undefined ? ` · ${formatPriceCents(request.price)}` : ""}
                   </Text>
                 </div>
                 <Text as="strong" variant="body-sm">
