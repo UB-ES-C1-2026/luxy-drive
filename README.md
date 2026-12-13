@@ -10,14 +10,14 @@ Marketplace de experiencias en vehículos de lujo (jets privados, yates y autoca
 
 ## Equipo
 
-| Persona | GitHub | Rol Scrum (Sprint 0 y 1) | Rol Scrum (Sprint 2) | Rol técnico (Sprint 0) | Rol técnico (Sprint 1) | Rol técnico (Sprint 2) |
-| --- | --- | --- | --- | --- | --- | --- |
-| Alba Cano Iglesias | `albacano` | Product Owner | — | Frontend | Backend | QA |
-| Roger Ayala | `RogerAyala` | Scrum Master | — | Backend | Frontend | DevOps |
-| Adam El Messaoudi Aarab | `mimissuri` | — | — | DevOps | Frontend | Backend |
-| Ignacio Martínez Allué | `igna-mtz` | — | Scrum Master | Backend | DevOps | Frontend |
-| Fedor Gorshkov | `fedorgor133` | — | — | Frontend | QA | Frontend |
-| Muqaddam Ahmad Mehmood Ashraf | `Aduhax16` | — | Product Owner | QA | Backend | Backend |
+| Persona | GitHub | Rol Scrum (Sprint 0 y 1) | Rol Scrum (Sprint 2) | Rol Scrum (Sprint 3) | Rol técnico (Sprint 0) | Rol técnico (Sprint 1) | Rol técnico (Sprint 2) | Rol técnico (Sprint 3) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Alba Cano Iglesias | `albacano` | Product Owner | — | — | Frontend | Backend | QA | DevOps |
+| Roger Ayala | `RogerAyala` | Scrum Master | — | — | Backend | Frontend | DevOps | QA |
+| Adam El Messaoudi Aarab | `mimissuri` | — | — | Product Owner | DevOps | Frontend | Backend | Frontend |
+| Ignacio Martínez Allué | `igna-mtz` | — | Scrum Master | — | Backend | DevOps | Frontend | Backend |
+| Fedor Gorshkov | `fedorgor133` | — | — | Scrum Master | Frontend | QA | Frontend | Backend |
+| Muqaddam Ahmad Mehmood Ashraf | `Aduhax16` | — | Product Owner | — | QA | Backend | Backend | Frontend |
 
 - **Product Owner:** escribe las user stories en Trello (con criterios de aceptación), crea las issues en GitHub y acepta lo terminado.
 - **Scrum Master:** coordina el equipo, lleva el Excel del sprint y vigila que Trello, issues y Excel cuadren.
