@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { Bindings } from "./env";
 import { auth } from "./routes/auth";
 import { experiences } from "./routes/experiences";
+import { favorites } from "./routes/favorites";
 import { offers } from "./routes/offers";
 import { provider } from "./routes/provider";
 import { providerReservations } from "./routes/provider-reservations";
@@ -12,6 +13,7 @@ const app = new Hono<{ Bindings: Bindings }>().basePath("/api");
 const routes = app
   .route("/auth", auth)
   .route("/experiences", experiences)
+  .route("/favorites", favorites)
   .route("/offers", offers)
   // Before "/provider": once a route answers, the provider middleware does not run again.
   .route("/provider/reservations", providerReservations)
