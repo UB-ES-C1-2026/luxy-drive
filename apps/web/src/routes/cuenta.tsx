@@ -3,6 +3,7 @@ import {
   Button,
   ButtonLink,
   Container,
+  Divider,
   Heading,
   Logo,
   Notice,
@@ -14,6 +15,7 @@ import { createFileRoute, createLink, Link, redirect, useNavigate } from "@tanst
 import { type ReactNode, useState } from "react";
 import { AccountNav } from "../account-nav";
 import { MyReservations } from "../my-reservations";
+import { ReceivedInvitations } from "../received-invitations";
 import { loadSession, logout, useSessionUser } from "../session";
 
 export const Route = createFileRoute("/cuenta")({
@@ -78,7 +80,13 @@ function Account() {
           {leaving ? "Cerrando sesión…" : "Cerrar sesión"}
         </Button>
       </div>
-      {user.role === "client" && <MyReservations key={user.id} />}
+      {user.role === "client" && (
+        <>
+          <MyReservations key={`reservations-${user.id}`} />
+          <Divider />
+          <ReceivedInvitations key={`invitations-${user.id}`} />
+        </>
+      )}
     </AccountPage>
   );
 }

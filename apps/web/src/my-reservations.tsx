@@ -1,4 +1,4 @@
-import { Button, EmptyState, Heading, Notice, Skeleton, Text } from "@luxydrive/ui";
+import { Button, Divider, EmptyState, Heading, Notice, Skeleton, Text } from "@luxydrive/ui";
 import { useRouter } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { client } from "./api";
@@ -8,6 +8,7 @@ import {
   type ReservationSummary,
   reservationStatusLabel,
 } from "./reservation";
+import { ReservationGroup } from "./reservation-group";
 import { setSessionUser } from "./session";
 
 type LoadState =
@@ -90,24 +91,27 @@ export function MyReservations() {
           <EmptyState title="Aún no tienes reservas" />
         ) : (
           <ul aria-label="Mis reservas" className="flex flex-col gap-5">
-            {state.reservations.map((request) => (
-              <li
-                key={request.id}
-                className="flex min-w-0 flex-wrap items-start justify-between gap-2"
-              >
-                <div className="flex min-w-0 max-w-full flex-col gap-1">
-                  <Heading as="h3" variant="title-md" className="break-words">
-                    {request.experienceTitle}
-                  </Heading>
-                  <Text variant="body-sm" tone="muted">
-                    <time dateTime={request.serviceAt}>
-                      {formatReservationDate(request.serviceAt)}
-                    </time>
+            {state.reservations.map((request, index) => (
+              <li key={request.id} className="flex min-w-0 flex-col gap-3">
+                {index > 0 && <Divider tone="soft" />}
+                <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
+                  <div className="flex min-w-0 max-w-full flex-col gap-1">
+                    <Heading as="h3" variant="title-md" className="break-words">
+                      {request.experienceTitle}
+                    </Heading>
+                    <Text variant="body-sm" tone="muted">
+                      <time dateTime={request.serviceAt}>
+                        {formatReservationDate(request.serviceAt)}
+                      </time>
+                    </Text>
+                  </div>
+                  <Text as="strong" variant="body-sm">
+                    {reservationStatusLabel[request.status]}
                   </Text>
                 </div>
-                <Text as="strong" variant="body-sm">
-                  {reservationStatusLabel[request.status]}
-                </Text>
+                {(request.status === "pending" || request.status === "confirmed") && (
+                  <ReservationGroup reservationId={request.id} />
+                )}
               </li>
             ))}
           </ul>
