@@ -12,6 +12,7 @@ type ExperienceSummaryRow = {
   service_at: number;
   price_cents: number;
   offer_type: "standard" | "empty_leg" | "last_minute";
+  verified: 0 | 1;
 };
 
 type ExperienceDetailRow = ExperienceSummaryRow & {
@@ -80,6 +81,7 @@ function toSummary(row: ExperienceSummaryRow) {
     currency: "EUR" as const,
     priceUnit: "experiencia completa" as const,
     offerType: row.offer_type,
+    verified: row.verified === 1,
   };
 }
 
@@ -104,13 +106,16 @@ export const experiences = new Hono<{ Bindings: Bindings }>()
       const toAt = to ? madridStartOfDay(to, 1) : null;
       try {
         const { results } = await c.env.DB.prepare(
-          `SELECT id, title, category, location, service_at, price_cents, offer_type
+          `SELECT experiences.id, experiences.title, experiences.category, experiences.location,
+                  experiences.service_at, experiences.price_cents, experiences.offer_type,
+                  CASE WHEN provider_verifications.status = 'verified' THEN 1 ELSE 0 END AS verified
            FROM experiences
+           LEFT JOIN provider_verifications ON provider_verifications.user_id = experiences.provider_id
            WHERE ${AVAILABLE}
-             AND (? IS NULL OR category = ?)
-             AND (? IS NULL OR service_at >= ?)
-             AND (? IS NULL OR service_at < ?)
-           ORDER BY service_at, id`,
+             AND (? IS NULL OR experiences.category = ?)
+             AND (? IS NULL OR experiences.service_at >= ?)
+             AND (? IS NULL OR experiences.service_at < ?)
+           ORDER BY experiences.service_at, experiences.id`,
         )
           .bind(now, now, category, category, fromAt, fromAt, toAt, toAt)
           .all<ExperienceSummaryRow>();
@@ -136,11 +141,15 @@ export const experiences = new Hono<{ Bindings: Bindings }>()
       try {
         // Unpublished rows are drafts: they answer as if they did not exist.
         const row = await c.env.DB.prepare(
-          `SELECT id, title, description, category, vehicle, location, service_at,
-                  capacity, price_cents, offer_type,
+          `SELECT experiences.id, experiences.title, experiences.description,
+                  experiences.category, experiences.vehicle, experiences.location,
+                  experiences.service_at, experiences.capacity, experiences.price_cents,
+                  experiences.offer_type,
+                  CASE WHEN provider_verifications.status = 'verified' THEN 1 ELSE 0 END AS verified,
                   ${AVAILABLE} AS available
            FROM experiences
-           WHERE id = ? AND published = 1`,
+           LEFT JOIN provider_verifications ON provider_verifications.user_id = experiences.provider_id
+           WHERE experiences.id = ? AND experiences.published = 1`,
         )
           .bind(now, now, id)
           .first<ExperienceDetailRow>();

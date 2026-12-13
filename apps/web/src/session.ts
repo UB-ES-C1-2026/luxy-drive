@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { client } from "./api";
 
-export type SessionUser = { id: number; name: string; role: "client" | "provider" };
+export type SessionUser = { id: number; name: string; role: "client" | "provider" | "admin" };
 
 // Usuario con sesión iniciada en esta pestaña. La cookie de sesión la gestiona la API.
 let current: SessionUser | null = null;

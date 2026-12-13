@@ -6,7 +6,7 @@ import { toBase64Url } from "./encoding";
 export const SESSION_COOKIE = "luxydrive_session";
 const SESSION_SECONDS = 7 * 24 * 60 * 60;
 
-export type SessionUser = { id: number; name: string; role: "client" | "provider" };
+export type SessionUser = { id: number; name: string; role: "client" | "provider" | "admin" };
 export type AuthEnv = { Bindings: Bindings; Variables: { user: SessionUser } };
 
 async function sha256(text: string) {

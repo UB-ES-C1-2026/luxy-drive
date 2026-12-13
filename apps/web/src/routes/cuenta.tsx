@@ -28,7 +28,11 @@ export const Route = createFileRoute("/cuenta")({
 
 const PageButton = createLink(ButtonLink);
 
-const roleLabel = { client: "Cuenta de cliente", provider: "Cuenta de proveedor" };
+const roleLabel = {
+  client: "Cuenta de cliente",
+  provider: "Cuenta de proveedor",
+  admin: "Cuenta de administrador",
+};
 
 function Account() {
   const user = useSessionUser();

@@ -1,20 +1,26 @@
 import { Hono } from "hono";
 import type { Bindings } from "./env";
+import { adminProviderVerifications } from "./routes/admin-verifications";
 import { auth } from "./routes/auth";
 import { experiences } from "./routes/experiences";
 import { offers } from "./routes/offers";
 import { provider } from "./routes/provider";
 import { providerReservations } from "./routes/provider-reservations";
+import { providerVerification } from "./routes/provider-verification";
+import { providers } from "./routes/providers";
 import { reservations } from "./routes/reservations";
 
 const app = new Hono<{ Bindings: Bindings }>().basePath("/api");
 
 const routes = app
+  .route("/admin/verifications/providers", adminProviderVerifications)
   .route("/auth", auth)
   .route("/experiences", experiences)
   .route("/offers", offers)
+  .route("/providers", providers)
   // Before "/provider": once a route answers, the provider middleware does not run again.
   .route("/provider/reservations", providerReservations)
+  .route("/provider/verification", providerVerification)
   .route("/provider", provider)
   .route("/reservations", reservations)
   .get("/health", async (c) => {
