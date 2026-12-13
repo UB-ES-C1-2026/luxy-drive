@@ -13,12 +13,19 @@ export type ReservationRow = {
   status: "pending" | "confirmed" | "rejected";
   created_at: number;
   client_name: string;
+  // Only shown to the provider (US-031): whether the client's identity is verified.
+  client_verified: 0 | 1;
 };
 
 // Every reservation query starts here, so client and provider see the same shape (SP-003).
 export const RESERVATION_SELECT = `SELECT reservations.id, reservations.experience_id,
          experiences.title, experiences.service_at, reservations.price_cents,
-         reservations.status, reservations.created_at, users.name AS client_name
+         reservations.status, reservations.created_at, users.name AS client_name,
+         EXISTS (
+           SELECT 1 FROM client_verifications
+           WHERE client_verifications.user_id = reservations.client_id
+             AND client_verifications.status = 'verified'
+         ) AS client_verified
   FROM reservations
   JOIN experiences ON experiences.id = reservations.experience_id
   JOIN users ON users.id = reservations.client_id`;

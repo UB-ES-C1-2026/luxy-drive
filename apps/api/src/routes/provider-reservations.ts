@@ -5,7 +5,11 @@ import { type AuthEnv, requireRole, requireUser, sameOrigin } from "../auth/sess
 import { AVAILABLE } from "../availability";
 import { RESERVATION_SELECT, type ReservationRow, toReservation } from "./reservations";
 
-const toRequest = (row: ReservationRow) => ({ ...toReservation(row), clientName: row.client_name });
+const toRequest = (row: ReservationRow) => ({
+  ...toReservation(row),
+  clientName: row.client_name,
+  clientVerified: row.client_verified === 1,
+});
 
 const params = z.object({
   id: z
