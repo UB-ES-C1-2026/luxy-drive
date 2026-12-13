@@ -11,6 +11,7 @@ import {
   EmptyState,
   formatPriceCents,
   Heading,
+  HeartButton,
   type ListingCategory,
   ListingPhoto,
   Logo,
@@ -30,12 +31,16 @@ import { createFileRoute, createLink, Link, useRouter } from "@tanstack/react-ro
 import type { ReactNode } from "react";
 import { AccountNav } from "../account-nav";
 import { client } from "../api";
+import { ensureFavoritesLoaded, useFavorites } from "../favorites";
 import { splitPrice } from "../price";
 import { RequestReservation } from "../request-reservation";
 
 export const Route = createFileRoute("/experiencias/$id")({
   loader: async ({ params }) => {
-    const res = await client.api.experiences[":id"].$get({ param: { id: params.id } });
+    const [res] = await Promise.all([
+      client.api.experiences[":id"].$get({ param: { id: params.id } }),
+      ensureFavoritesLoaded(),
+    ]);
     if (res.status === 200) return { status: "available" as const, experience: await res.json() };
     // 410: existe pero ya no se ofrece. La API no devuelve sus datos.
     if (res.status === 410) return { status: "not_available" as const };
@@ -111,6 +116,7 @@ function PerPersonPrice({ price, capacity }: { price: number; capacity: number }
 
 function ExperienceDetail() {
   const result = Route.useLoaderData();
+  const { canFavorite, isSaved, toggleFavorite, error: favoriteError } = useFavorites();
 
   if (result.status === "not_found") {
     return (
@@ -143,6 +149,11 @@ function ExperienceDetail() {
 
   return (
     <DetailPage backLink>
+      {favoriteError && (
+        <Notice tone="error" title="No se ha podido actualizar tus favoritos">
+          {favoriteError}
+        </Notice>
+      )}
       {/* Móvil: foto, título, precio y datos. Escritorio: título arriba y precio en el lateral. */}
       <div className="grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,1fr)_280px] md:gap-x-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-x-16">
         <ListingPhoto
@@ -156,6 +167,15 @@ function ExperienceDetail() {
         >
           {offerBadge[experience.offerType] && (
             <div className="absolute top-3 left-3">{offerBadge[experience.offerType]}</div>
+          )}
+          {canFavorite && (
+            <HeartButton
+              saved={isSaved(experience.id)}
+              onSavedChange={() =>
+                void toggleFavorite(experience.id, `/experiencias/${experience.id}`)
+              }
+              className="absolute top-3 right-3 z-10"
+            />
           )}
         </ListingPhoto>
 
