@@ -46,7 +46,8 @@ export const requireUser: MiddlewareHandler<AuthEnv> = async (c, next) => {
   const token = getCookie(c, SESSION_COOKIE);
   const user = token
     ? await c.env.DB.prepare(
-        `SELECT users.id, users.name, users.role FROM sessions
+        `SELECT users.id, users.name, CASE WHEN users.is_admin = 1 THEN 'admin' ELSE users.role END AS role
+         FROM sessions
          JOIN users ON users.id = sessions.user_id
          WHERE sessions.token_hash = ? AND sessions.expires_at > ?`,
       )

@@ -1,22 +1,5 @@
--- Allow the admin role on users and add provider verification requests (US-025.b).
-PRAGMA foreign_keys = OFF;
-
-CREATE TABLE users_new (
-  id INTEGER PRIMARY KEY,
-  name TEXT NOT NULL,
-  email TEXT NOT NULL UNIQUE,
-  password_hash TEXT NOT NULL,
-  role TEXT NOT NULL CHECK (role IN ('client', 'provider', 'admin'))
-) STRICT;
-
-INSERT INTO users_new (id, name, email, password_hash, role)
-SELECT id, name, email, password_hash, role
-FROM users;
-
-DROP TABLE users;
-ALTER TABLE users_new RENAME TO users;
-
-PRAGMA foreign_keys = ON;
+ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0
+  CHECK (is_admin IN (0, 1));
 
 CREATE TABLE provider_verifications (
   user_id INTEGER PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,

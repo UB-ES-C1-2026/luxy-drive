@@ -25,7 +25,7 @@ async function signup(kind: "client" | "provider", name: string, email: string) 
 async function createAdmin(email: string) {
   const passwordHash = await hashPassword("adminpass123", env.AUTH_PEPPER);
   await env.DB.prepare(
-    "INSERT INTO users (name, email, password_hash, role) VALUES ('Admin', ?, ?, 'admin')",
+    "INSERT INTO users (name, email, password_hash, role, is_admin) VALUES ('Admin', ?, ?, 'client', 1)",
   )
     .bind(email, passwordHash)
     .run();
