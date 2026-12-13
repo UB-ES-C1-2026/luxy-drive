@@ -20,6 +20,7 @@ export {
   type LucideProps,
   MapPin,
   Menu,
+  MessageSquare,
   Minus,
   Pencil,
   Phone,
