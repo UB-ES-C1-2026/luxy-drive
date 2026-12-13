@@ -485,6 +485,31 @@ En la base de datos, `withdrawn_at` (migración `experience_withdrawn_at`, segun
 guarda cuándo se retiró; `NULL` significa que no está retirado. Desde el frontend:
 `client.api.provider.experiences[":id"].withdraw.$post({ param: { id: "1" } })`.
 
+### Denunciar y ocultar un anuncio (US-030.b)
+
+`POST /api/experiences/:id/report` con `{ "reason": "Las fotos no corresponden al vehículo." }`
+registra una denuncia para que la revise un administrador. Vale cualquier sesión (cliente o
+proveedor). La denuncia **no** oculta el anuncio por sí sola. Responde `201` con
+`{ id, experienceId, reason, status: "pending", createdAt }`. Desde el frontend:
+`client.api.experiences[":id"].report.$post({ param: { id }, json: { reason } })`.
+
+| Caso | Status | Cuerpo |
+| --- | --- | --- |
+| Sin sesión | `401` | `{ "error": "unauthorized" }` |
+| `Origin` distinto | `403` | `{ "error": "invalid_origin" }` |
+| `reason` vacío, de menos de 10 o de más de 500 caracteres | `400` | `{ "error": "invalid_reason" }` |
+| `id` no es un entero positivo | `400` | `{ "error": "invalid_id" }` |
+| No existe, es un borrador o ya está ocultado | `404` | `{ "error": "not_found" }` |
+| Ya tiene una denuncia pendiente suya de ese anuncio | `409` | `{ "error": "already_reported" }` |
+
+Un anuncio **ocultado** (`experiences.hidden_at`, con su motivo en `hidden_reason`) deja de
+estar disponible: desaparece del catálogo y de las ofertas, su detalle responde
+`404 not_found`, no se puede solicitar y el proveedor no puede confirmar solicitudes. Las
+denuncias se guardan en `reports`, con el estado `pending`, `hidden` o `dismissed`.
+
+La revisión por un administrador (`GET /api/admin/reports` y `PATCH /api/admin/reports/:id`
+para ocultar con motivo obligatorio o descartar) llegará cuando exista el rol `admin` (#190).
+
 ### Ofertas especiales de un anuncio propio (US-016.b)
 
 Un proveedor rebaja un anuncio publicado propio con una oferta flash (`last_minute`) o

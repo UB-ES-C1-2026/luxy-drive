@@ -65,11 +65,16 @@ export const reservations = new Hono<AuthEnv>()
           .first<{ id: number }>();
 
         if (!created) {
-          const listing = await c.env.DB.prepare("SELECT published FROM experiences WHERE id = ?")
+          const listing = await c.env.DB.prepare(
+            "SELECT published, hidden_at FROM experiences WHERE id = ?",
+          )
             .bind(experienceId)
-            .first<{ published: 0 | 1 }>();
-          // Drafts answer as if they did not exist, like the public detail.
-          if (listing?.published !== 1) return c.json({ error: "not_found" } as const, 404);
+            .first<{ published: 0 | 1; hidden_at: number | null }>();
+          // Drafts and hidden listings (US-030) answer as if they did not exist, like the
+          // public detail.
+          if (listing?.published !== 1 || listing.hidden_at !== null) {
+            return c.json({ error: "not_found" } as const, 404);
+          }
           return c.json({ error: "not_available" } as const, 410);
         }
 
