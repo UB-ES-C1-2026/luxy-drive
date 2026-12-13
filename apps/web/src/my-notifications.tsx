@@ -155,7 +155,7 @@ export function MyNotifications() {
               {state.notifications.map((notification) => (
                 <li
                   key={notification.id}
-                  className="flex min-w-0 flex-wrap items-start justify-between gap-2"
+                  className="flex min-w-0 flex-col items-start gap-2 md:flex-row md:justify-between"
                 >
                   <div className="flex min-w-0 max-w-full flex-col gap-1">
                     <div className="flex flex-wrap items-center gap-2">
