@@ -1,7 +1,7 @@
 import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
 import { z } from "zod";
-import { AVAILABLE } from "../availability";
+import { AVAILABLE, AVAILABLE_SEATS_SQL, seatPriceCents } from "../availability";
 import type { Bindings } from "../env";
 
 type ExperienceSummaryRow = {
@@ -10,14 +10,16 @@ type ExperienceSummaryRow = {
   category: "jet" | "yacht" | "camper";
   location: string;
   service_at: number;
+  capacity: number;
   price_cents: number;
   offer_type: "standard" | "empty_leg" | "last_minute";
+  booking_mode: "private" | "shared";
+  available_seats: number;
 };
 
 type ExperienceDetailRow = ExperienceSummaryRow & {
   description: string;
   vehicle: string;
-  capacity: number;
   available: 0 | 1;
 };
 
@@ -80,6 +82,9 @@ function toSummary(row: ExperienceSummaryRow) {
     currency: "EUR" as const,
     priceUnit: "experiencia completa" as const,
     offerType: row.offer_type,
+    bookingMode: row.booking_mode,
+    availableSeats: row.available_seats,
+    pricePerSeat: seatPriceCents(row.price_cents, row.capacity) / 100,
   };
 }
 
@@ -104,7 +109,8 @@ export const experiences = new Hono<{ Bindings: Bindings }>()
       const toAt = to ? madridStartOfDay(to, 1) : null;
       try {
         const { results } = await c.env.DB.prepare(
-          `SELECT id, title, category, location, service_at, price_cents, offer_type
+          `SELECT id, title, category, location, service_at, capacity, price_cents,
+                  offer_type, booking_mode, ${AVAILABLE_SEATS_SQL} AS available_seats
            FROM experiences
            WHERE ${AVAILABLE}
              AND (? IS NULL OR category = ?)
@@ -137,7 +143,8 @@ export const experiences = new Hono<{ Bindings: Bindings }>()
         // Unpublished rows are drafts: they answer as if they did not exist.
         const row = await c.env.DB.prepare(
           `SELECT id, title, description, category, vehicle, location, service_at,
-                  capacity, price_cents, offer_type,
+                  capacity, price_cents, offer_type, booking_mode,
+                  ${AVAILABLE_SEATS_SQL} AS available_seats,
                   ${AVAILABLE} AS available
            FROM experiences
            WHERE id = ? AND published = 1`,

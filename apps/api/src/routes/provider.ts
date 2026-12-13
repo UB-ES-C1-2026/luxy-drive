@@ -38,12 +38,13 @@ type ListingRow = {
   capacity: number | null;
   price_cents: number | null;
   service_at: number | null;
+  booking_mode: "private" | "shared";
   published: 0 | 1;
   withdrawn_at: number | null;
 };
 
 const LISTING_COLUMNS =
-  "id, provider_id, title, description, category, vehicle, location, capacity, price_cents, service_at, published, withdrawn_at";
+  "id, provider_id, title, description, category, vehicle, location, capacity, price_cents, service_at, booking_mode, published, withdrawn_at";
 
 function listingStatus(row: ListingRow) {
   if (row.published === 0) return "draft" as const;
@@ -63,6 +64,7 @@ function toListing(row: ListingRow) {
     currency: "EUR" as const,
     priceUnit: "experiencia completa" as const,
     serviceAt: row.service_at === null ? null : new Date(row.service_at * 1000).toISOString(),
+    bookingMode: row.booking_mode,
     status: listingStatus(row),
   };
 }
@@ -212,8 +214,8 @@ export const provider = new Hono<AuthEnv>()
       const row = await c.env.DB.prepare(
         `INSERT INTO experiences
            (provider_id, title, description, category, vehicle, location, capacity,
-            price_cents, service_at, published)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+            price_cents, service_at, booking_mode, published)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
          RETURNING ${LISTING_COLUMNS}`,
       )
         .bind(
@@ -226,6 +228,7 @@ export const provider = new Hono<AuthEnv>()
           draft.capacity ?? null,
           priceCents,
           serviceAt,
+          draft.bookingMode ?? "private",
         )
         .first<ListingRow>();
       if (!row) return c.json({ error: "internal_error" } as const, 500);
@@ -318,6 +321,7 @@ export const provider = new Hono<AuthEnv>()
              capacity = COALESCE(?, capacity),
              price_cents = COALESCE(?, price_cents),
              service_at = COALESCE(?, service_at),
+             booking_mode = COALESCE(?, booking_mode),
              offer_expires_at = CASE
                WHEN published = 0 OR ? IS NULL THEN offer_expires_at
                WHEN offer_type = 'standard' THEN ?
@@ -336,6 +340,7 @@ export const provider = new Hono<AuthEnv>()
           changes.capacity ?? null,
           priceCents,
           serviceAt,
+          changes.bookingMode ?? null,
           serviceAt,
           serviceAt,
           serviceAt,

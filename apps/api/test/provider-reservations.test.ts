@@ -89,6 +89,7 @@ it("lists only the requests on the provider's own listings, newest first", async
       experienceTitle: "Velero 1",
       serviceAt: new Date((now + 86400) * 1000).toISOString(),
       price: 900,
+      seats: 1,
       currency: "EUR",
       status: "pending",
       createdAt: expect.any(String),

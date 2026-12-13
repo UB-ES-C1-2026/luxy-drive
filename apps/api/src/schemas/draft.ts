@@ -18,6 +18,7 @@ export const draftBody = z.object({
     .optional(),
   // Madrid wall-clock time as sent by an <input type="datetime-local">: 2026-11-10T18:00.
   serviceAt: z.string().refine(isMadridLocalDateTime).optional(),
+  bookingMode: z.enum(["private", "shared"]).optional(),
 });
 
 export const draftChanges = draftBody.partial();
@@ -31,6 +32,7 @@ const codes = {
   capacity: "invalid_capacity",
   price: "invalid_price",
   serviceAt: "invalid_service_at",
+  bookingMode: "invalid_booking_mode",
 } as const;
 
 const fields = Object.keys(codes) as (keyof typeof codes)[];
