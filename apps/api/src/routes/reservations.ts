@@ -13,15 +13,24 @@ export type ReservationRow = {
   status: "pending" | "confirmed" | "rejected";
   created_at: number;
   client_name: string;
+  payment_reference: string | null;
+  payment_method: PaymentMethod | null;
+  paid_at: number | null;
 };
+
+const PAYMENT_METHODS = ["test_card", "test_transfer"] as const;
+type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
 // Every reservation query starts here, so client and provider see the same shape (SP-003).
 export const RESERVATION_SELECT = `SELECT reservations.id, reservations.experience_id,
          experiences.title, experiences.service_at, reservations.price_cents,
-         reservations.status, reservations.created_at, users.name AS client_name
+         reservations.status, reservations.created_at, users.name AS client_name,
+         reservation_payments.reference AS payment_reference,
+         reservation_payments.method AS payment_method, reservation_payments.paid_at
   FROM reservations
   JOIN experiences ON experiences.id = reservations.experience_id
-  JOIN users ON users.id = reservations.client_id`;
+  JOIN users ON users.id = reservations.client_id
+  LEFT JOIN reservation_payments ON reservation_payments.reservation_id = reservations.id`;
 
 export function toReservation(row: ReservationRow) {
   return {
@@ -33,12 +42,48 @@ export function toReservation(row: ReservationRow) {
     currency: "EUR" as const,
     status: row.status,
     createdAt: new Date(row.created_at * 1000).toISOString(),
+    // The receipt of the simulated payment (US-021), or null while it is not paid.
+    payment:
+      row.paid_at === null || row.payment_reference === null || row.payment_method === null
+        ? null
+        : {
+            reference: row.payment_reference,
+            method: row.payment_method,
+            paidAt: new Date(row.paid_at * 1000).toISOString(),
+          },
   };
 }
 
 const requestBody = z.object({
   experienceId: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
 });
+
+const reservationParams = z.object({
+  id: z
+    .string()
+    .regex(/^[1-9]\d{0,14}$/)
+    .transform(Number),
+});
+
+// The client confirms the exact amount they saw, so a different one is never charged.
+const payBody = z.object({
+  method: z.enum(PAYMENT_METHODS),
+  // EUR, at most two decimals, like the listing price (US-011).
+  amount: z
+    .number()
+    .min(0)
+    .max(10_000_000)
+    .refine((value) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-6),
+});
+
+// Without ambiguous characters (0/O, 1/I/L), so the reference can be read aloud.
+const REFERENCE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+
+function paymentReference() {
+  const bytes = crypto.getRandomValues(new Uint8Array(10));
+  const code = Array.from(bytes, (byte) => REFERENCE_ALPHABET[byte % REFERENCE_ALPHABET.length]);
+  return `LD-${code.join("")}`;
+}
 
 // Client side of the reservations: the client is always the session user, never a field.
 export const reservations = new Hono<AuthEnv>()
@@ -99,4 +144,72 @@ export const reservations = new Hono<AuthEnv>()
     } catch {
       return c.json({ error: "internal_error" } as const, 500);
     }
-  });
+  })
+  // US-021.b: simulated (sandbox) payment of an own confirmed reservation.
+  .post(
+    "/:id/pay",
+    zValidator("param", reservationParams, (result, c) => {
+      if (!result.success) return c.json({ error: "invalid_id" } as const, 400);
+    }),
+    zValidator("json", payBody, (result, c) => {
+      if (result.success) return;
+      const field = result.error.issues[0]?.path[0];
+      if (field === "amount") return c.json({ error: "invalid_amount" } as const, 400);
+      return c.json({ error: "invalid_payment_method" } as const, 400);
+    }),
+    async (c) => {
+      const { id } = c.req.valid("param");
+      const { method, amount } = c.req.valid("json");
+      const clientId = c.get("user").id;
+      const amountCents = Math.round(amount * 100);
+      const now = Math.floor(Date.now() / 1000);
+      try {
+        // Owner, status and amount are checked in the same statement that pays, and the
+        // UNIQUE reservation_id stops a second payment even when two arrive at once.
+        const paid = await c.env.DB.prepare(
+          `INSERT INTO reservation_payments (reservation_id, reference, method, amount_cents, paid_at)
+           SELECT id, ?, ?, price_cents, ? FROM reservations
+           WHERE id = ? AND client_id = ? AND status = 'confirmed' AND price_cents = ?
+           RETURNING reservation_id`,
+        )
+          .bind(paymentReference(), method, now, id, clientId, amountCents)
+          .first<{ reservation_id: number }>();
+
+        if (!paid) {
+          const existing = await c.env.DB.prepare(
+            `SELECT reservations.client_id, reservations.status, reservations.price_cents,
+                    reservation_payments.id IS NOT NULL AS paid
+             FROM reservations
+             LEFT JOIN reservation_payments
+               ON reservation_payments.reservation_id = reservations.id
+             WHERE reservations.id = ?`,
+          )
+            .bind(id)
+            .first<{ client_id: number; status: string; price_cents: number; paid: 0 | 1 }>();
+          if (!existing) return c.json({ error: "not_found" } as const, 404);
+          // Another client's reservation: refused without telling anything about it.
+          if (existing.client_id !== clientId) {
+            return c.json({ error: "forbidden" } as const, 403);
+          }
+          if (existing.paid === 1) return c.json({ error: "already_paid" } as const, 409);
+          if (existing.status !== "confirmed") {
+            return c.json({ error: "invalid_reservation_status" } as const, 409);
+          }
+          return c.json({ error: "amount_mismatch" } as const, 400);
+        }
+
+        const row = await c.env.DB.prepare(`${RESERVATION_SELECT} WHERE reservations.id = ?`)
+          .bind(id)
+          .first<ReservationRow>();
+        if (!row) return c.json({ error: "internal_error" } as const, 500);
+        return c.json(toReservation(row), 201);
+      } catch (error) {
+        if (
+          String(error).includes("UNIQUE constraint failed: reservation_payments.reservation_id")
+        ) {
+          return c.json({ error: "already_paid" } as const, 409);
+        }
+        return c.json({ error: "internal_error" } as const, 500);
+      }
+    },
+  );
