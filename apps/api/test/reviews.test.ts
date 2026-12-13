@@ -132,6 +132,10 @@ async function storedReview(
 it("shows the average, the count and the comments newest first to any visitor", async () => {
   const id = await reservation();
   await review({ reservationId: id, rating: 5, comment: "Primera" });
+  // Pinned to `now`: the API takes its own clock, which may already be one second later.
+  await env.DB.prepare("UPDATE reviews SET created_at = ? WHERE reservation_id = ?")
+    .bind(now, id)
+    .run();
   await storedReview(4, "Anterior", now - 60, 9001);
   await storedReview(3, "Misma hora", now, 9002);
 
