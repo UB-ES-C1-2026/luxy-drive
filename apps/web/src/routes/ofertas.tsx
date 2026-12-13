@@ -22,6 +22,7 @@ import { createFileRoute, createLink, Link, useRouter } from "@tanstack/react-ro
 import type { ReactNode } from "react";
 import { AccountNav } from "../account-nav";
 import { client } from "../api";
+import { SiteFooter } from "../site-footer";
 
 export const Route = createFileRoute("/ofertas")({
   loader: async () => {
@@ -185,6 +186,7 @@ function OffersPage({ subtitle, children }: { subtitle?: string; children: React
           </Section>
         </Container>
       </main>
+      <SiteFooter />
     </>
   );
 }

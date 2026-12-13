@@ -28,6 +28,7 @@ import { createFileRoute, createLink, Link, useRouter } from "@tanstack/react-ro
 import { type FormEvent, type ReactNode, useState } from "react";
 import { AccountNav } from "../account-nav";
 import { client } from "../api";
+import { SiteFooter } from "../site-footer";
 
 const categories = ["jet", "yacht", "camper"] as const satisfies readonly ListingCategory[];
 
@@ -388,6 +389,7 @@ function CatalogPage({ subtitle, children }: { subtitle?: string; children: Reac
           </Section>
         </Container>
       </main>
+      <SiteFooter />
     </>
   );
 }

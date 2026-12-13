@@ -15,6 +15,7 @@ import { type ReactNode, useState } from "react";
 import { AccountNav } from "../account-nav";
 import { MyReservations } from "../my-reservations";
 import { loadSession, logout, useSessionUser } from "../session";
+import { SiteFooter } from "../site-footer";
 
 export const Route = createFileRoute("/cuenta")({
   // Página privada: sin sesión, a iniciar sesión y de vuelta aquí.
@@ -99,6 +100,7 @@ function AccountPage({ children }: { children: ReactNode }) {
           <Section className="flex flex-col gap-6">{children}</Section>
         </Container>
       </main>
+      <SiteFooter />
     </>
   );
 }

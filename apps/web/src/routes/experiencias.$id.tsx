@@ -32,6 +32,7 @@ import { AccountNav } from "../account-nav";
 import { client } from "../api";
 import { splitPrice } from "../price";
 import { RequestReservation } from "../request-reservation";
+import { SiteFooter } from "../site-footer";
 
 export const Route = createFileRoute("/experiencias/$id")({
   loader: async ({ params }) => {
@@ -271,6 +272,7 @@ function DetailPage({ backLink = false, children }: { backLink?: boolean; childr
           </div>
         </Container>
       </main>
+      <SiteFooter />
     </>
   );
 }
