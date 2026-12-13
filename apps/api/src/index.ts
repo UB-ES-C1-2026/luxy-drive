@@ -5,6 +5,7 @@ import { experiences } from "./routes/experiences";
 import { offers } from "./routes/offers";
 import { provider } from "./routes/provider";
 import { providerReservations } from "./routes/provider-reservations";
+import { reservationMessages } from "./routes/reservation-messages";
 import { reservations } from "./routes/reservations";
 
 const app = new Hono<{ Bindings: Bindings }>().basePath("/api");
@@ -16,6 +17,8 @@ const routes = app
   // Before "/provider": once a route answers, the provider middleware does not run again.
   .route("/provider/reservations", providerReservations)
   .route("/provider", provider)
+  // Before "/reservations": both client and provider can access reservation messages.
+  .route("/reservations", reservationMessages)
   .route("/reservations", reservations)
   .get("/health", async (c) => {
     try {
