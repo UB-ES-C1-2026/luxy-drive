@@ -747,6 +747,60 @@ solicitudes de otros clientes ni el email del cliente.
 | Sin sesión | `401` | `{ "error": "unauthorized" }` |
 | Sesión de proveedor | `403` | `{ "error": "forbidden" }` |
 
+### Avisos de cambio en una reserva (US-024.b)
+
+Cuando el proveedor confirma o rechaza una solicitud (US-020.b), el cliente recibe un aviso en
+su cuenta. Lo reciben también los clientes cuyas solicitudes se rechazan al confirmar otra.
+Los avisos están activados por defecto y el cliente puede desactivarlos. Mientras están
+desactivados no se genera ningún aviso. Rutas del cliente de la sesión:
+
+- `GET /api/notifications` devuelve sus avisos, del más reciente al más antiguo:
+
+  ```json
+  {
+    "unreadCount": 1,
+    "preferences": { "reservationChanges": true },
+    "notifications": [
+      {
+        "id": 4,
+        "reservationId": 12,
+        "experienceId": 7,
+        "experienceTitle": "Velero en Palma",
+        "status": "confirmed",
+        "createdAt": "2026-12-13T14:05:00.000Z",
+        "read": false
+      }
+    ]
+  }
+  ```
+
+  `createdAt` es cuándo cambió la reserva, en UTC; el front lo muestra en hora de Madrid.
+- `PATCH /api/notifications/:id/read` marca un aviso como leído y devuelve el aviso con el
+  `unreadCount` actualizado.
+- `PATCH /api/notifications/read-all` los marca todos como leídos: `{ "updated": 2, "unreadCount": 0 }`.
+- `PATCH /api/notifications/preferences` con `{ "reservationChanges": false }` desactiva
+  los avisos, y con `true` los vuelve a activar.
+
+Desde el frontend: `client.api.notifications.$get()`,
+`client.api.notifications[":id"].read.$patch({ param: { id } })`,
+`client.api.notifications["read-all"].$patch()` y
+`client.api.notifications.preferences.$patch({ json: { reservationChanges } })`.
+
+| Caso | Status | Cuerpo |
+| --- | --- | --- |
+| Sin sesión | `401` | `{ "error": "unauthorized" }` |
+| Sesión de proveedor, u `Origin` distinto | `403` | `{ "error": "forbidden" }` / `{ "error": "invalid_origin" }` |
+| Aviso de otro cliente (no cambia) | `403` | `{ "error": "forbidden" }` |
+| El aviso no existe | `404` | `{ "error": "not_found" }` |
+| `id` no es un entero positivo | `400` | `{ "error": "invalid_id" }` |
+| `reservationChanges` no es un booleano | `400` | `{ "error": "invalid_preferences" }` |
+
+En la base de datos van en `notifications`, con un aviso por reserva y estado, y en
+`notification_preferences`, donde no tener fila significa que los avisos están activados.
+Para avisar de otros cambios, como anular una reserva (US-026), se usa
+`notifyReservationChanges` (`apps/api/src/routes/notifications.ts`) en el mismo `DB.batch`
+que el cambio.
+
 ### Resolver solicitudes de reserva (US-020.b)
 
 Rutas de proveedor, con las reglas de SP-003 (#93):
