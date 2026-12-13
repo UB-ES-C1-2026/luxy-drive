@@ -3,11 +3,13 @@ import { useRouter } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { client } from "./api";
 import {
+  canReview,
   formatReservationDate,
   isReservationSummary,
   type ReservationSummary,
   reservationStatusLabel,
 } from "./reservation";
+import { ReviewReservation } from "./review-reservation";
 import { setSessionUser } from "./session";
 
 type LoadState =
@@ -105,9 +107,15 @@ export function MyReservations() {
                     </time>
                   </Text>
                 </div>
-                <Text as="strong" variant="body-sm">
-                  {reservationStatusLabel[request.status]}
-                </Text>
+                <div className="flex flex-col items-end gap-2">
+                  <Text as="strong" variant="body-sm">
+                    {reservationStatusLabel[request.status]}
+                    {request.review && " · Valorada"}
+                  </Text>
+                  {canReview(request) && (
+                    <ReviewReservation reservation={request} onDone={refresh} />
+                  )}
+                </div>
               </li>
             ))}
           </ul>
