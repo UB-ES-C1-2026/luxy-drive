@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { Bindings } from "./env";
 import { auth } from "./routes/auth";
 import { experiences } from "./routes/experiences";
+import { invitations, reservationInvitations } from "./routes/invitations";
 import { offers } from "./routes/offers";
 import { provider } from "./routes/provider";
 import { providerReservations } from "./routes/provider-reservations";
@@ -12,10 +13,13 @@ const app = new Hono<{ Bindings: Bindings }>().basePath("/api");
 const routes = app
   .route("/auth", auth)
   .route("/experiences", experiences)
+  .route("/invitations", invitations)
   .route("/offers", offers)
   // Before "/provider": once a route answers, the provider middleware does not run again.
   .route("/provider/reservations", providerReservations)
   .route("/provider", provider)
+  // Before "/reservations": invitation and group routes handle their own guards.
+  .route("/reservations", reservationInvitations)
   .route("/reservations", reservations)
   .get("/health", async (c) => {
     try {
