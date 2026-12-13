@@ -1,7 +1,17 @@
-import { Button, EmptyState, Heading, Notice, Skeleton, Text } from "@luxydrive/ui";
+import {
+  Button,
+  CircleCheck,
+  EmptyState,
+  Heading,
+  Notice,
+  Skeleton,
+  StatusBadge,
+  Text,
+} from "@luxydrive/ui";
 import { useRouter } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { client } from "./api";
+import { PayReservation } from "./pay-reservation";
 import {
   formatReservationDate,
   isReservationSummary,
@@ -104,10 +114,24 @@ export function MyReservations() {
                       {formatReservationDate(request.serviceAt)}
                     </time>
                   </Text>
+                  {request.payment && (
+                    <Text variant="body-sm" tone="muted" className="break-words">
+                      Referencia {request.payment.reference} · Pagada el{" "}
+                      <time dateTime={request.payment.paidAt}>
+                        {formatReservationDate(request.payment.paidAt)}
+                      </time>
+                    </Text>
+                  )}
                 </div>
-                <Text as="strong" variant="body-sm">
-                  {reservationStatusLabel[request.status]}
-                </Text>
+                <div className="flex flex-col items-end gap-2">
+                  <Text as="strong" variant="body-sm">
+                    {reservationStatusLabel[request.status]}
+                  </Text>
+                  {request.payment && <StatusBadge icon={<CircleCheck />}>Pagada</StatusBadge>}
+                  {request.status === "confirmed" && !request.payment && (
+                    <PayReservation reservation={request} onDone={refresh} />
+                  )}
+                </div>
               </li>
             ))}
           </ul>
