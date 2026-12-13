@@ -34,6 +34,29 @@ export function isReservationSummary(value: unknown): value is ReservationSummar
   );
 }
 
+const CANCELLATION_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+export function canCancelReservation(
+  reservation: Pick<ReservationSummary, "status" | "serviceAt">,
+  nowMs = Date.now(),
+) {
+  if (reservation.status === "pending") return true;
+  if (reservation.status === "confirmed") {
+    return Date.parse(reservation.serviceAt) - nowMs >= CANCELLATION_WINDOW_MS;
+  }
+  return false;
+}
+
+export function isCancellationWindowClosed(
+  reservation: Pick<ReservationSummary, "status" | "serviceAt">,
+  nowMs = Date.now(),
+) {
+  return (
+    reservation.status === "confirmed" &&
+    Date.parse(reservation.serviceAt) - nowMs < CANCELLATION_WINDOW_MS
+  );
+}
+
 const serviceDate = new Intl.DateTimeFormat("es-ES", {
   timeZone: "Europe/Madrid",
   dateStyle: "medium",
