@@ -4,12 +4,13 @@ import {
   Dialog,
   EmptyState,
   Heading,
+  MessageSquare,
   Notice,
   Skeleton,
   StatusBadge,
   Text,
 } from "@luxydrive/ui";
-import { useRouter } from "@tanstack/react-router";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { client } from "./api";
 import { PayReservation } from "./pay-reservation";
@@ -22,8 +23,9 @@ import {
   type ReservationSummary,
   reservationStatusLabel,
 } from "./reservation";
+import { prefetchReservationThreads } from "./reservation-messages";
 import { ReviewReservation } from "./review-reservation";
-import { setSessionUser } from "./session";
+import { setSessionUser, useSessionUser } from "./session";
 
 type LoadState =
   | { status: "loading" }
@@ -31,6 +33,8 @@ type LoadState =
   | { status: "ready"; reservations: ReservationSummary[] };
 
 export function MyReservations() {
+  const user = useSessionUser();
+  const navigate = useNavigate();
   const router = useRouter();
   const [state, setState] = useState<LoadState>({ status: "loading" });
   const [target, setTarget] = useState<ReservationSummary | null>(null);
@@ -61,11 +65,12 @@ export function MyReservations() {
       if (!Array.isArray(rows) || !rows.every(isReservationSummary)) {
         throw new Error("invalid_reservations");
       }
+      if (user) await prefetchReservationThreads(user.id, rows, signal);
       if (!signal.aborted) setState({ status: "ready", reservations: rows });
     } catch {
       if (!signal.aborted) setState({ status: "error" });
     }
-  }, [router]);
+  }, [router, user]);
 
   useEffect(() => {
     void refresh();
@@ -214,13 +219,26 @@ export function MyReservations() {
                       )}
                     </div>
                   </div>
-                  {cancellable && (
-                    <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      icon={<MessageSquare aria-hidden className="size-4" />}
+                      onClick={() =>
+                        void navigate({
+                          to: "/reservas/$id",
+                          params: { id: String(request.id) },
+                        })
+                      }
+                    >
+                      Mensajes
+                    </Button>
+                    {cancellable && (
                       <Button variant="secondary" size="sm" onClick={() => openCancel(request)}>
                         Anular reserva
                       </Button>
-                    </div>
-                  )}
+                    )}
+                  </div>
                   {windowClosed && (
                     <Text variant="body-sm" tone="muted">
                       El plazo de cancelación ha vencido. Las reservas confirmadas solo se pueden

@@ -1,9 +1,5 @@
 import { client } from "./api";
-import {
-  isReservationSummary,
-  type ReservationStatus,
-  type ReservationSummary,
-} from "./reservation";
+import { isReservationSummary, type ReservationSummary } from "./reservation";
 
 export type Decision = "confirmed" | "rejected";
 type ProviderReservation = ReservationSummary & { clientName: string };
