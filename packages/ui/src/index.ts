@@ -1,7 +1,14 @@
 // @luxydrive/ui — única fuente de componentes del front. Basada en DESIGN.md.
 // Importa también el tema en el CSS de la app: @import "@luxydrive/ui/theme.css";
 
-export { NewTag, OfferBadge, type OfferBadgeProps, Rating, type RatingProps } from "./badges";
+export {
+  NewTag,
+  OfferBadge,
+  type OfferBadgeProps,
+  Rating,
+  type RatingProps,
+  StatusBadge,
+} from "./badges";
 export {
   Button,
   ButtonLink,
@@ -93,6 +100,7 @@ export {
   type TopNavProps,
 } from "./navigation";
 export { NotificationLink, type NotificationLinkProps } from "./notification-link";
+export { type RadioCardOption, RadioCards, type RadioCardsProps } from "./radio-cards";
 export { SearchBar, type SearchBarProps, SearchOrb, type SearchSegment } from "./search-bar";
 export { ColorSwatch, type ColorSwatchProps } from "./swatch";
 export { Switch, type SwitchProps } from "./switch";
