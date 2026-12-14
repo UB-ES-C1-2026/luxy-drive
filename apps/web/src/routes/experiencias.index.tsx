@@ -29,6 +29,7 @@ import { type FormEvent, type ReactNode, useState } from "react";
 import { AccountNav } from "../account-nav";
 import { client } from "../api";
 import { ensureFavoritesLoaded, useFavorites } from "../favorites";
+import { listingImage } from "../listing-image";
 
 const categories = ["jet", "yacht", "camper"] as const satisfies readonly ListingCategory[];
 
@@ -195,10 +196,7 @@ function Catalog() {
           <li key={experience.id}>
             <ListingCard
               category={experience.category}
-              image={{
-                src: `/images/${experience.category}.jpg`,
-                alt: categoryLabel[experience.category],
-              }}
+              image={listingImage(experience)}
               badge={offerBadge[experience.offerType]}
               title={experience.title}
               href={`/experiencias/${experience.id}`}

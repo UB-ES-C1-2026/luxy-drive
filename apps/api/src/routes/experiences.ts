@@ -12,6 +12,7 @@ export type ExperienceSummaryRow = {
   service_at: number;
   price_cents: number;
   offer_type: "standard" | "empty_leg" | "last_minute";
+  image_url: string | null;
 };
 
 type ExperienceDetailRow = ExperienceSummaryRow & {
@@ -80,6 +81,7 @@ export function toSummary(row: ExperienceSummaryRow) {
     currency: "EUR" as const,
     priceUnit: "experiencia completa" as const,
     offerType: row.offer_type,
+    imageUrl: row.image_url,
   };
 }
 
@@ -104,7 +106,7 @@ export const experiences = new Hono<{ Bindings: Bindings }>()
       const toAt = to ? madridStartOfDay(to, 1) : null;
       try {
         const { results } = await c.env.DB.prepare(
-          `SELECT id, title, category, location, service_at, price_cents, offer_type
+          `SELECT id, title, category, location, service_at, price_cents, offer_type, image_url
            FROM experiences
            WHERE ${AVAILABLE}
              AND (? IS NULL OR category = ?)
@@ -137,7 +139,7 @@ export const experiences = new Hono<{ Bindings: Bindings }>()
         // Unpublished rows are drafts: they answer as if they did not exist.
         const row = await c.env.DB.prepare(
           `SELECT id, title, description, category, vehicle, location, service_at,
-                  capacity, price_cents, offer_type,
+                  capacity, price_cents, offer_type, image_url,
                   ${AVAILABLE} AS available
            FROM experiences
            WHERE id = ? AND published = 1`,
@@ -154,6 +156,52 @@ export const experiences = new Hono<{ Bindings: Bindings }>()
             description: row.description,
             vehicle: row.vehicle,
             capacity: row.capacity,
+          },
+          200,
+        );
+      } catch {
+        return c.json({ error: "internal_error" } as const, 500);
+      }
+    },
+  )
+  // US-022.b: public reviews of a published experience, newest first. Reviews only exist
+  // once the service has passed, so this answers also when it is no longer available.
+  .get(
+    "/:id/reviews",
+    zValidator("param", detailParams, (result, c) => {
+      if (!result.success) return c.json({ error: "invalid_id" } as const, 400);
+    }),
+    async (c) => {
+      const { id } = c.req.valid("param");
+      try {
+        const listing = await c.env.DB.prepare(
+          "SELECT 1 FROM experiences WHERE id = ? AND published = 1",
+        )
+          .bind(id)
+          .first();
+        if (!listing) return c.json({ error: "not_found" } as const, 404);
+
+        // Only what the detail shows: never who wrote it or their reservation.
+        const { results } = await c.env.DB.prepare(
+          `SELECT id, rating, comment, created_at FROM reviews
+           WHERE experience_id = ?
+           ORDER BY created_at DESC, id DESC`,
+        )
+          .bind(id)
+          .all<{ id: number; rating: number; comment: string; created_at: number }>();
+
+        const total = results.reduce((sum, row) => sum + row.rating, 0);
+        return c.json(
+          {
+            // One decimal, as shown next to the stars; null without reviews.
+            average: results.length === 0 ? null : Math.round((total / results.length) * 10) / 10,
+            count: results.length,
+            reviews: results.map((row) => ({
+              id: row.id,
+              rating: row.rating,
+              comment: row.comment,
+              createdAt: new Date(row.created_at * 1000).toISOString(),
+            })),
           },
           200,
         );

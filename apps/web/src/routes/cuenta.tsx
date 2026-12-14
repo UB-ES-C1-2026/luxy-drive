@@ -16,6 +16,7 @@ import { type ReactNode, useState } from "react";
 import { AccountNav } from "../account-nav";
 import { clearFavorites } from "../favorites";
 import { MyFavorites } from "../my-favorites";
+import { MyNotifications } from "../my-notifications";
 import { MyReservations } from "../my-reservations";
 import { loadSession, logout, useSessionUser } from "../session";
 
@@ -84,6 +85,7 @@ function Account() {
       </div>
       {user.role === "client" && (
         <>
+          <MyNotifications key={`avisos-${user.id}`} />
           <MyReservations key={`reservations-${user.id}`} />
           <Divider />
           <MyFavorites key={`favorites-${user.id}`} />
