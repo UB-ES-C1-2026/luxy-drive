@@ -4,6 +4,7 @@ export {
   Anchor,
   BadgeCheck,
   Bed,
+  Bell,
   Calendar,
   CalendarDays,
   Caravan,

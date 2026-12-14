@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { Bindings } from "./env";
 import { auth } from "./routes/auth";
 import { experiences } from "./routes/experiences";
+import { notifications } from "./routes/notifications";
 import { offers } from "./routes/offers";
 import { provider } from "./routes/provider";
 import { providerReservations } from "./routes/provider-reservations";
@@ -17,6 +18,7 @@ const routes = app
   .route("/provider/reservations", providerReservations)
   .route("/provider", provider)
   .route("/reservations", reservations)
+  .route("/notifications", notifications)
   .get("/health", async (c) => {
     try {
       await c.env.DB.prepare("SELECT 1").first();
