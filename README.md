@@ -553,6 +553,32 @@ responde `409 no_active_offer`.
 En la base de datos se reutilizan las columnas de JS-001: `offer_type`, `price_cents`
 (precio rebajado), `original_price_cents` (precio normal) y `offer_expires_at`.
 
+### Fotografía de un anuncio (US-015.b)
+
+Un anuncio puede tener una fotografía propia. `POST /api/provider/experiences` y
+`PATCH /api/provider/experiences/:id` aceptan `imageUrl`, con las mismas reglas en borrador
+y en publicado. Solo se guardan dos formas de dirección, porque el front la pone en
+`<img src>`:
+
+- `https://` con dominio y sin usuario ni contraseña: `https://images.example.com/velero.jpg`.
+- Un archivo propio de `apps/web/public/images/`: `/images/yacht.jpg`.
+
+En el `PATCH`, `imageUrl: null` quita la foto propia. Si un cambio no incluye `imageUrl`,
+la foto no cambia.
+
+`GET /api/experiences`, `GET /api/offers`, `GET /api/experiences/:id` y las rutas
+`/api/provider/experiences` devuelven `imageUrl`, que es `null` si el anuncio no tiene foto
+propia. Con `null`, o si la imagen no carga, el front muestra la imagen por defecto de su
+categoría (US-015.a).
+
+| Caso | Status | Cuerpo |
+| --- | --- | --- |
+| Dirección no segura: `http://`, `javascript:`, `data:`, `//host`, otra carpeta, `..`, vacía, con espacios o de más de 2048 caracteres | `400` | `{ "error": "invalid_image_url" }` (no cambia) |
+| Anuncio de otro proveedor | `403` | `{ "error": "forbidden" }` (no cambia) |
+
+En la base de datos, `image_url` (migración `experience_image_url`) admite `NULL`. Desde el
+frontend: `client.api.provider.experiences[":id"].$patch({ param: { id }, json: { imageUrl } })`.
+
 ## Despliegue y credenciales
 
 Los despliegues los hace siempre GitHub Actions; nadie necesita acceso a Cloudflare para desarrollar.
@@ -783,6 +809,60 @@ solicitudes de otros clientes ni el email del cliente.
 | --- | --- | --- |
 | Sin sesión | `401` | `{ "error": "unauthorized" }` |
 | Sesión de proveedor | `403` | `{ "error": "forbidden" }` |
+
+### Avisos de cambio en una reserva (US-024.b)
+
+Cuando el proveedor confirma o rechaza una solicitud (US-020.b), el cliente recibe un aviso en
+su cuenta. Lo reciben también los clientes cuyas solicitudes se rechazan al confirmar otra.
+Los avisos están activados por defecto y el cliente puede desactivarlos. Mientras están
+desactivados no se genera ningún aviso. Rutas del cliente de la sesión:
+
+- `GET /api/notifications` devuelve sus avisos, del más reciente al más antiguo:
+
+  ```json
+  {
+    "unreadCount": 1,
+    "preferences": { "reservationChanges": true },
+    "notifications": [
+      {
+        "id": 4,
+        "reservationId": 12,
+        "experienceId": 7,
+        "experienceTitle": "Velero en Palma",
+        "status": "confirmed",
+        "createdAt": "2026-12-13T14:05:00.000Z",
+        "read": false
+      }
+    ]
+  }
+  ```
+
+  `createdAt` es cuándo cambió la reserva, en UTC; el front lo muestra en hora de Madrid.
+- `PATCH /api/notifications/:id/read` marca un aviso como leído y devuelve el aviso con el
+  `unreadCount` actualizado.
+- `PATCH /api/notifications/read-all` los marca todos como leídos: `{ "updated": 2, "unreadCount": 0 }`.
+- `PATCH /api/notifications/preferences` con `{ "reservationChanges": false }` desactiva
+  los avisos, y con `true` los vuelve a activar.
+
+Desde el frontend: `client.api.notifications.$get()`,
+`client.api.notifications[":id"].read.$patch({ param: { id } })`,
+`client.api.notifications["read-all"].$patch()` y
+`client.api.notifications.preferences.$patch({ json: { reservationChanges } })`.
+
+| Caso | Status | Cuerpo |
+| --- | --- | --- |
+| Sin sesión | `401` | `{ "error": "unauthorized" }` |
+| Sesión de proveedor, u `Origin` distinto | `403` | `{ "error": "forbidden" }` / `{ "error": "invalid_origin" }` |
+| Aviso de otro cliente (no cambia) | `403` | `{ "error": "forbidden" }` |
+| El aviso no existe | `404` | `{ "error": "not_found" }` |
+| `id` no es un entero positivo | `400` | `{ "error": "invalid_id" }` |
+| `reservationChanges` no es un booleano | `400` | `{ "error": "invalid_preferences" }` |
+
+En la base de datos van en `notifications`, con un aviso por reserva y estado, y en
+`notification_preferences`, donde no tener fila significa que los avisos están activados.
+Para avisar de otros cambios, como anular una reserva (US-026), se usa
+`notifyReservationChanges` (`apps/api/src/routes/notifications.ts`) en el mismo `DB.batch`
+que el cambio.
 
 ### Resolver solicitudes de reserva (US-020.b)
 

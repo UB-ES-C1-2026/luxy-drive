@@ -12,6 +12,7 @@ type ExperienceSummaryRow = {
   service_at: number;
   price_cents: number;
   offer_type: "standard" | "empty_leg" | "last_minute";
+  image_url: string | null;
 };
 
 type ExperienceDetailRow = ExperienceSummaryRow & {
@@ -80,6 +81,7 @@ function toSummary(row: ExperienceSummaryRow) {
     currency: "EUR" as const,
     priceUnit: "experiencia completa" as const,
     offerType: row.offer_type,
+    imageUrl: row.image_url,
   };
 }
 
@@ -104,7 +106,7 @@ export const experiences = new Hono<{ Bindings: Bindings }>()
       const toAt = to ? madridStartOfDay(to, 1) : null;
       try {
         const { results } = await c.env.DB.prepare(
-          `SELECT id, title, category, location, service_at, price_cents, offer_type
+          `SELECT id, title, category, location, service_at, price_cents, offer_type, image_url
            FROM experiences
            WHERE ${AVAILABLE}
              AND (? IS NULL OR category = ?)
@@ -137,7 +139,7 @@ export const experiences = new Hono<{ Bindings: Bindings }>()
         // Unpublished rows are drafts: they answer as if they did not exist.
         const row = await c.env.DB.prepare(
           `SELECT id, title, description, category, vehicle, location, service_at,
-                  capacity, price_cents, offer_type,
+                  capacity, price_cents, offer_type, image_url,
                   ${AVAILABLE} AS available
            FROM experiences
            WHERE id = ? AND published = 1`,
