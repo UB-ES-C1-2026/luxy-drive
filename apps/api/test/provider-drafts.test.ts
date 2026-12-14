@@ -54,6 +54,7 @@ it("saves a listing with only the title as a draft", async () => {
     currency: "EUR",
     priceUnit: "experiencia completa",
     serviceAt: null,
+    imageUrl: null,
     status: "draft",
   });
 });

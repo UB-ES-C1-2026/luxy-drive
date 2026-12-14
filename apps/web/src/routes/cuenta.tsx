@@ -14,6 +14,7 @@ import {
 import { createFileRoute, createLink, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 import { AccountNav } from "../account-nav";
+import { MyNotifications } from "../my-notifications";
 import { MyReservations } from "../my-reservations";
 import { ReceivedInvitations } from "../received-invitations";
 import { loadSession, logout, useSessionUser } from "../session";
@@ -82,6 +83,7 @@ function Account() {
       </div>
       {user.role === "client" && (
         <>
+          <MyNotifications key={`avisos-${user.id}`} />
           <MyReservations key={`reservations-${user.id}`} />
           <Divider />
           <ReceivedInvitations key={`invitations-${user.id}`} />

@@ -3,10 +3,12 @@ import type { Bindings } from "./env";
 import { auth } from "./routes/auth";
 import { experiences } from "./routes/experiences";
 import { invitations, reservationInvitations } from "./routes/invitations";
+import { notifications } from "./routes/notifications";
 import { offers } from "./routes/offers";
 import { provider } from "./routes/provider";
 import { providerReservations } from "./routes/provider-reservations";
 import { reservations } from "./routes/reservations";
+import { reviews } from "./routes/reviews";
 
 const app = new Hono<{ Bindings: Bindings }>().basePath("/api");
 
@@ -21,6 +23,8 @@ const routes = app
   // Before "/reservations": invitation and group routes handle their own guards.
   .route("/reservations", reservationInvitations)
   .route("/reservations", reservations)
+  .route("/notifications", notifications)
+  .route("/reviews", reviews)
   .get("/health", async (c) => {
     try {
       await c.env.DB.prepare("SELECT 1").first();
