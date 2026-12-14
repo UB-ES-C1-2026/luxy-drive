@@ -20,6 +20,8 @@ import {
   Notice,
   OfferBadge,
   Plane,
+  RatingDisplay,
+  ReviewCard,
   Sailboat,
   Search,
   Skeleton,
@@ -34,6 +36,7 @@ import type { InferResponseType } from "hono/client";
 import type { ReactNode } from "react";
 import { AccountNav } from "../account-nav";
 import { client } from "../api";
+import { listingImage } from "../listing-image";
 import { splitPrice } from "../price";
 import { RequestReservation } from "../request-reservation";
 
@@ -55,19 +58,22 @@ async function loadSuggestions(id: string): Promise<SuggestedExperience[]> {
 
 export const Route = createFileRoute("/experiencias/$id")({
   loader: async ({ params }) => {
-    const res = await client.api.experiences[":id"].$get({ param: { id: params.id } });
+    const [res, reviews, suggestions] = await Promise.all([
+      client.api.experiences[":id"].$get({ param: { id: params.id } }),
+      loadReviews(params.id),
+      loadSuggestions(params.id),
+    ]);
     if (res.status === 200) {
-      const [experience, suggestions] = await Promise.all([res.json(), loadSuggestions(params.id)]);
+      const experience = await res.json();
       return {
         status: "available" as const,
         experience,
+        reviews,
         suggestions: suggestions.filter((item) => item.id !== experience.id),
       };
     }
     // 410: existe pero ya no se ofrece. La API no devuelve sus datos, pero sí alternativas.
-    if (res.status === 410) {
-      return { status: "not_available" as const, suggestions: await loadSuggestions(params.id) };
-    }
+    if (res.status === 410) return { status: "not_available" as const, reviews, suggestions };
     if (res.status === 404 || res.status === 400) return { status: "not_found" as const };
     throw new Error("experience_unavailable");
   },
@@ -75,6 +81,18 @@ export const Route = createFileRoute("/experiencias/$id")({
   errorComponent: DetailError,
   component: ExperienceDetail,
 });
+
+// Si fallan las valoraciones, el detalle se enseña igual con un aviso para reintentar.
+async function loadReviews(id: string) {
+  try {
+    const res = await client.api.experiences[":id"].reviews.$get({ param: { id } });
+    return res.status === 200 ? await res.json() : null;
+  } catch {
+    return null;
+  }
+}
+
+type Reviews = Awaited<ReturnType<typeof loadReviews>>;
 
 const BackLink = createLink(TextLink);
 const CatalogButton = createLink(ButtonLink);
@@ -170,6 +188,12 @@ function ExperienceDetail() {
           description="La oferta ha caducado, la fecha de servicio ya ha pasado o ya la ha reservado otra persona."
           action={<CatalogButton to="/experiencias">Ver experiencias disponibles</CatalogButton>}
         />
+        {/* Se valora cuando el servicio ya ha pasado: sus valoraciones siguen a la vista. */}
+        {(result.reviews === null || result.reviews.count > 0) && (
+          <div className="mt-12">
+            <ReviewsSection reviews={result.reviews} />
+          </div>
+        )}
         <SuggestedExperiences suggestions={result.suggestions} />
       </DetailPage>
     );
@@ -185,10 +209,7 @@ function ExperienceDetail() {
         <ListingPhoto
           category={experience.category}
           aspect="landscape"
-          image={{
-            src: `/images/${experience.category}.jpg`,
-            alt: categoryLabel[experience.category],
-          }}
+          image={listingImage(experience)}
           className="md:col-start-1 md:row-start-2"
         >
           {offerBadge[experience.offerType] && (
@@ -228,6 +249,7 @@ function ExperienceDetail() {
             </Heading>
             <Text tone="body">{experience.description}</Text>
           </section>
+          <ReviewsSection reviews={result.reviews} />
         </div>
       </div>
       <SuggestedExperiences suggestions={suggestions} />
@@ -267,6 +289,56 @@ function SuggestedExperiences({ suggestions }: { suggestions: SuggestedExperienc
         </ListingGrid>
       </section>
     </>
+  );
+}
+
+const reviewDate = new Intl.DateTimeFormat("es-ES", {
+  timeZone: "Europe/Madrid",
+  dateStyle: "long",
+});
+
+function ReviewsSection({ reviews }: { reviews: Reviews }) {
+  const router = useRouter();
+  return (
+    <section aria-labelledby="reviews" className="flex flex-col gap-6">
+      <Heading as="h2" id="reviews" variant="display-md">
+        Valoraciones
+      </Heading>
+      {reviews === null ? (
+        <Notice
+          tone="error"
+          title="No se han podido cargar las valoraciones"
+          action={
+            <Button variant="tertiary" size="sm" onClick={() => router.invalidate()}>
+              Reintentar
+            </Button>
+          }
+        >
+          Comprueba tu conexión e inténtalo de nuevo.
+        </Notice>
+      ) : reviews.average === null || reviews.count === 0 ? (
+        <EmptyState
+          title="No hay valoraciones todavía"
+          description="Aparecerán aquí cuando los clientes hayan disfrutado de esta experiencia."
+        />
+      ) : (
+        <>
+          <RatingDisplay value={reviews.average} reviewCount={reviews.count} />
+          <ul className="flex flex-col gap-8">
+            {reviews.reviews.map((review) => (
+              <li key={review.id} className="min-w-0 break-words">
+                <ReviewCard
+                  rating={review.rating}
+                  date={reviewDate.format(new Date(review.createdAt))}
+                >
+                  {review.comment}
+                </ReviewCard>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
   );
 }
 
