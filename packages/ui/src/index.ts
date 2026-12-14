@@ -8,6 +8,8 @@ export {
   Rating,
   type RatingProps,
   StatusBadge,
+  VerifiedBadge,
+  type VerifiedBadgeProps,
 } from "./badges";
 export {
   Button,
@@ -52,6 +54,8 @@ export {
   type DividerProps,
   Section,
   type SectionProps,
+  SurfaceCard,
+  type SurfaceCardProps,
 } from "./layout";
 export {
   ListingCard,

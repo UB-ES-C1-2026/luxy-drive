@@ -2,7 +2,7 @@ import { type HTMLAttributes, type ReactNode, useState } from "react";
 import { Rating } from "./badges";
 import { HeartButton } from "./button";
 import { Caravan, Plane, Sailboat } from "./icons";
-import { cx, focusRing, formatPrice } from "./utils";
+import { cx, focusRing, formatPrice, formatPriceCents } from "./utils";
 
 export type ListingCategory = "jet" | "yacht" | "camper";
 
@@ -105,6 +105,8 @@ export type ListingCardProps = {
   price: number;
   /** Unidad explícita del precio: "experiencia completa", "/ persona", "/ noche". */
   priceUnit: string;
+  /** Muestra siempre dos decimales (p. ej. precio por plaza). */
+  showCents?: boolean;
   /** Precio de referencia tachado (descuentos, empty legs). */
   originalPrice?: number;
   rating?: number;
@@ -126,6 +128,7 @@ export function ListingCard({
   image,
   price,
   priceUnit,
+  showCents = false,
   originalPrice,
   rating,
   reviewCount,
@@ -173,10 +176,13 @@ export function ListingCard({
           {originalPrice !== undefined && (
             <span className="mr-1 text-muted line-through">
               <span className="sr-only">Antes </span>
-              {formatPrice(originalPrice)}
+              {showCents ? formatPriceCents(originalPrice) : formatPrice(originalPrice)}
             </span>
           )}
-          <span className="font-semibold">{formatPrice(price)}</span> {priceUnit}
+          <span className="font-semibold">
+            {showCents ? formatPriceCents(price) : formatPrice(price)}
+          </span>{" "}
+          {priceUnit}
         </p>
       </div>
     </article>

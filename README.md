@@ -146,6 +146,7 @@ Una tarea solo pasa a Done cuando cumple todo esto. La [plantilla de PR](.github
 - **Nunca edites una migración ya mergeada**: crea una nueva con `pnpm db:new`.
 - En dev las migraciones de PRs se acumulan (aunque la PR se cierre). Si dev queda inconsistente: Actions → **Reset dev DB** → escribe `reset-dev`. Borra las tablas de dev, reaplica las migraciones y carga `apps/api/seed/dev.sql` si existe.
 - **Datos de demo en staging (TR-005):** Actions → **Seed staging** → escribe `seed-staging`. Primero comprueba el secret y espera a que no haya un deploy de staging en marcha; después registra por la API el proveedor de demo `proveedor.demo@luxydrive.test` (si ya existe, hace login y falla si la contraseña no es la del secret o la cuenta no es de proveedor) y, solo entonces, carga `apps/api/seed/staging.sql`: las mismas experiencias que dev (tres categorías, con ofertas activas), todas de ese proveedor, más su perfil. **Solo toca lo del proveedor de demo:** cada ejecución borra y vuelve a crear sus anuncios, y con ellos las reservas hechas sobre esos anuncios. Los anuncios, borradores y reservas de cualquier otra cuenta no cambian. Se puede repetir sin duplicar datos. La contraseña está en el secret `DEMO_PROVIDER_PASSWORD` del entorno `staging` (pídesela a DevOps). Producción nunca recibe datos de demo: el workflow solo apunta a staging.
+- **Administrador de demo (US-025):** el mismo workflow registra también `admin.demo@luxydrive.test` como cliente, con la misma contraseña del secret, y `seed/staging.sql` le da el rol de admin (`users.is_admin = 1`). En local o en dev no hay seed de usuarios: regístrate con esa cuenta y marca el admin a mano, por ejemplo en local con `pnpm --filter @luxydrive/api exec wrangler d1 execute DB --local --command "UPDATE users SET is_admin = 1 WHERE email = 'admin.demo@luxydrive.test'"`.
 
 ### Modelo mínimo de experiencias (SP-001.a)
 
@@ -524,6 +525,7 @@ con los mismos campos y validaciones que el borrador (US-009.b y US-011.b). Ante
 | Anuncio de otro proveedor | `403` | `{ "error": "forbidden" }` (no cambia) |
 | Anuncio retirado (US-014.b) | `409` | `{ "error": "already_withdrawn" }` (no cambia) |
 | Otro precio con una oferta especial sin terminar (US-016.b) | `409` | `{ "error": "offer_active" }` (no cambia) |
+| Otro `bookingMode` con reservas pendientes o confirmadas sin anular (US-028.b) | `409` | `{ "error": "booking_mode_locked" }` (no cambia) |
 | El anuncio se retira o recibe una oferta mientras se guarda | `409` | `{ "error": "listing_changed" }` (no cambia) |
 
 Si cambia `serviceAt`, la oferta se ajusta para que siga siendo coherente: una oferta

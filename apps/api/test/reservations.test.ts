@@ -78,6 +78,7 @@ it("creates a pending request on an available experience", async () => {
     experienceTitle: "Velero en Palma",
     serviceAt: new Date((now + 86400) * 1000).toISOString(),
     price: 900,
+    seats: 1,
     currency: "EUR",
     status: "pending",
     createdAt: expect.any(String),

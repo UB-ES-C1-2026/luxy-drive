@@ -23,6 +23,7 @@ import {
 import { createFileRoute, createLink, Link, useRouter } from "@tanstack/react-router";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { client } from "../api";
+import { ProviderVerificationSection } from "../provider-verification";
 
 export const Route = createFileRoute("/proveedor/perfil")({
   loader: async () => {
@@ -106,6 +107,8 @@ function ProviderProfile() {
     return (
       <ProfilePage subtitle="Cuéntales a los clientes quién eres. Podrás cambiarlo cuando quieras.">
         <ProfileForm onSaved={onSaved} />
+        <Divider />
+        <ProviderVerificationSection />
       </ProfilePage>
     );
   }
@@ -135,6 +138,8 @@ function ProviderProfile() {
           setEditing(true);
         }}
       />
+      <Divider />
+      <ProviderVerificationSection />
     </ProfilePage>
   );
 }

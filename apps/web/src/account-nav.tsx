@@ -31,10 +31,10 @@ export function AccountNav() {
   }, [userId]);
 
   // Proveedores, a su zona; visitantes, a darse de alta como proveedor. Una cuenta de
-  // cliente es para reservar, así que no se le ofrece.
+  // cliente o administrador no publica vehículos.
   const providerArea = user?.role === "provider" ? "/proveedor" : "/proveedor/registro";
   const publishTo = user?.role === "provider" ? "/proveedor/anuncios/nuevo" : "/proveedor/registro";
-  const publish = user?.role !== "client" && (
+  const publish = user?.role !== "client" && user?.role !== "admin" && (
     // En móvil no cabe en la barra: está dentro del menú.
     <span className="hidden md:block">
       <NavLink to={publishTo}>Publica tu vehículo</NavLink>
@@ -77,6 +77,7 @@ export function AccountNav() {
           Mi cuenta
         </MenuLink>
         {user.role === "provider" && <MenuLink to={providerArea}>Zona de proveedor</MenuLink>}
+        {user.role === "admin" && <MenuLink to="/admin">Panel de administración</MenuLink>}
         <AccountMenuDivider />
         <AccountMenuButton onClick={signOut}>Cerrar sesión</AccountMenuButton>
       </AccountMenu>
