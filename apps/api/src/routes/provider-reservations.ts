@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { type AuthEnv, requireRole, requireUser, sameOrigin } from "../auth/session";
 import { AVAILABLE } from "../availability";
+import { notifyReservationChanges } from "./notifications";
 import { RESERVATION_SELECT, type ReservationRow, toReservation } from "./reservations";
 
 const toRequest = (row: ReservationRow) => ({ ...toReservation(row), clientName: row.client_name });
@@ -95,6 +96,16 @@ export const providerReservations = new Hono<AuthEnv>()
             ).bind(now, target.experience_id, id, id),
           );
         }
+        // Every request of this experience decided right now: the chosen one and, when
+        // confirming, the others rejected with it (US-024).
+        statements.push(
+          notifyReservationChanges(
+            c.env.DB,
+            "reservations.experience_id = ? AND reservations.decided_at = ?",
+            target.experience_id,
+            now,
+          ),
+        );
         const [decided] = await c.env.DB.batch<{ id: number }>(statements);
         if (!decided?.results.length) return c.json({ error: "already_resolved" } as const, 409);
 

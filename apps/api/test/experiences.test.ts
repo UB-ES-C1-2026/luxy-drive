@@ -63,6 +63,7 @@ it("lists available experiences with the catalog contract", async () => {
       currency: "EUR",
       priceUnit: "experiencia completa",
       offerType: "empty_leg",
+      imageUrl: null,
     },
   ]);
 });
