@@ -1,5 +1,6 @@
 import { env, SELF } from "cloudflare:test";
 import { beforeEach, expect, it } from "vitest";
+import { hashPassword } from "../src/auth/password";
 
 // US-030.b: anyone with a session reports a listing; a hidden listing disappears.
 const base = "https://example.com/api";
@@ -51,7 +52,6 @@ async function listing(id: number, fields: { published?: 0 | 1; offer?: boolean 
 }
 
 async function hide(id: number) {
-  // The admin route arrives with the admin role (#190); until then, straight in the table.
   await env.DB.prepare("UPDATE experiences SET hidden_at = ?, hidden_reason = ? WHERE id = ?")
     .bind(now, "Fotografías engañosas", id)
     .run();
@@ -64,7 +64,14 @@ async function reports() {
 
 beforeEach(async () => {
   now = Math.floor(Date.now() / 1000);
-  for (const table of ["reports", "reservations", "experiences", "sessions", "users"]) {
+  for (const table of [
+    "reports",
+    "favorites",
+    "reservations",
+    "experiences",
+    "sessions",
+    "users",
+  ]) {
     await env.DB.prepare(`DELETE FROM ${table}`).run();
   }
   client = await signup("client", "client@example.com");
@@ -206,4 +213,142 @@ it("does not let the provider confirm a request on a hidden listing", async () =
   });
   expect(response.status).toBe(409);
   expect(await response.json()).toEqual({ error: "not_available" });
+});
+
+it("keeps hidden listings out of favorites", async () => {
+  const save = () =>
+    SELF.fetch(`${base}/favorites/1`, {
+      method: "POST",
+      headers: { origin, cookie: client.cookie },
+    });
+  expect((await save()).status).toBeLessThan(300);
+  await hide(1);
+  const list = await SELF.fetch(`${base}/favorites`, { headers: { cookie: client.cookie } });
+  expect(await list.json()).toEqual([]);
+  const again = await save();
+  expect(again.status).toBe(404);
+  expect(await again.json()).toEqual({ error: "not_found" });
+});
+
+// Admin moderation (US-030.b): list reports, hide the listing with a reason or dismiss.
+async function createAdmin(email: string) {
+  const passwordHash = await hashPassword("adminpass123", env.AUTH_PEPPER);
+  await env.DB.prepare(
+    "INSERT INTO users (name, email, password_hash, role, is_admin) VALUES ('Admin', ?, ?, 'client', 1)",
+  )
+    .bind(email, passwordHash)
+    .run();
+  const login = await SELF.fetch(`${base}/auth/login`, {
+    method: "POST",
+    headers: { "content-type": "application/json", origin },
+    body: JSON.stringify({ email, password: "adminpass123" }),
+  });
+  return (login.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
+}
+
+function resolve(id: number | string, body: unknown, cookie: string) {
+  return SELF.fetch(`${base}/admin/reports/${id}`, {
+    method: "PATCH",
+    headers: { "content-type": "application/json", origin, cookie },
+    body: JSON.stringify(body),
+  });
+}
+
+async function reportId(cookie = client.cookie) {
+  const response = await report(1, { reason }, cookie);
+  expect(response.status).toBe(201);
+  const row = await env.DB.prepare("SELECT id FROM reports ORDER BY id DESC LIMIT 1").first<{
+    id: number;
+  }>();
+  return row?.id ?? 0;
+}
+
+it("lists reports for an admin, pending first", async () => {
+  const admin = await createAdmin("admin@example.com");
+  const first = await reportId();
+  await resolve(first, { status: "dismissed" }, admin);
+  const second = await reportId(other.cookie);
+
+  const response = await SELF.fetch(`${base}/admin/reports`, { headers: { cookie: admin } });
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual([
+    expect.objectContaining({
+      id: second,
+      experienceId: 1,
+      experienceTitle: "Velero en Palma",
+      reporterName: "Demo",
+      reason,
+      status: "pending",
+      resolvedAt: null,
+      hiddenReason: null,
+    }),
+    expect.objectContaining({ id: first, status: "dismissed" }),
+  ]);
+});
+
+it("hides the listing with a reason and resolves every pending report about it", async () => {
+  const admin = await createAdmin("admin@example.com");
+  const first = await reportId();
+  const second = await reportId(other.cookie);
+
+  const response = await resolve(first, { status: "hidden", reason: "Fotos engañosas" }, admin);
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual(
+    expect.objectContaining({ id: first, status: "hidden", hiddenReason: "Fotos engañosas" }),
+  );
+  expect((await SELF.fetch(`${base}/experiences/1`)).status).toBe(404);
+  expect(await reports()).toEqual([
+    expect.objectContaining({ id: first, status: "hidden" }),
+    expect.objectContaining({ id: second, status: "hidden" }),
+  ]);
+
+  const again = await resolve(second, { status: "dismissed" }, admin);
+  expect(again.status).toBe(409);
+  expect(await again.json()).toEqual({ error: "already_resolved" });
+});
+
+it("dismisses a report without hiding the listing", async () => {
+  const admin = await createAdmin("admin@example.com");
+  const id = await reportId();
+  const response = await resolve(id, { status: "dismissed" }, admin);
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual(expect.objectContaining({ id, status: "dismissed" }));
+  expect((await SELF.fetch(`${base}/experiences/1`)).status).toBe(200);
+});
+
+it.each([
+  ["no reason", { status: "hidden" }, "invalid_reason"],
+  ["a blank reason", { status: "hidden", reason: "   " }, "invalid_reason"],
+  ["a reason that is too long", { status: "hidden", reason: "x".repeat(501) }, "invalid_reason"],
+  ["an unknown status", { status: "pending" }, "invalid_status"],
+])("answers 400 when hiding with %s and changes nothing", async (_, body, error) => {
+  const admin = await createAdmin("admin@example.com");
+  const id = await reportId();
+  const response = await resolve(id, body, admin);
+  expect(response.status).toBe(400);
+  expect(await response.json()).toEqual({ error });
+  expect(await reports()).toEqual([expect.objectContaining({ id, status: "pending" })]);
+  expect((await SELF.fetch(`${base}/experiences/1`)).status).toBe(200);
+});
+
+it("answers 404 for a missing report and 400 for an invalid id", async () => {
+  const admin = await createAdmin("admin@example.com");
+  const missing = await resolve(999, { status: "dismissed" }, admin);
+  expect(missing.status).toBe(404);
+  expect(await missing.json()).toEqual({ error: "not_found" });
+  const invalid = await resolve("abc", { status: "dismissed" }, admin);
+  expect(invalid.status).toBe(400);
+  expect(await invalid.json()).toEqual({ error: "invalid_id" });
+});
+
+it("keeps moderation for admins only", async () => {
+  const id = await reportId();
+  for (const cookie of [client.cookie, provider.cookie]) {
+    const list = await SELF.fetch(`${base}/admin/reports`, { headers: { cookie } });
+    expect(list.status).toBe(403);
+    const patch = await resolve(id, { status: "hidden", reason: "Fotos engañosas" }, cookie);
+    expect(patch.status).toBe(403);
+  }
+  expect((await SELF.fetch(`${base}/admin/reports`)).status).toBe(401);
+  expect(await reports()).toEqual([expect.objectContaining({ id, status: "pending" })]);
 });

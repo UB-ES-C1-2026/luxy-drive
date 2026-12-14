@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import type { Bindings } from "./env";
+import { adminReports } from "./routes/admin-reports";
 import { adminProviderVerifications } from "./routes/admin-verifications";
 import { auth } from "./routes/auth";
 import { experiences } from "./routes/experiences";
@@ -19,6 +20,7 @@ import { reviews } from "./routes/reviews";
 const app = new Hono<{ Bindings: Bindings }>().basePath("/api");
 
 const routes = app
+  .route("/admin/reports", adminReports)
   .route("/admin/verifications/providers", adminProviderVerifications)
   .route("/auth", auth)
   .route("/experiences", experiences)

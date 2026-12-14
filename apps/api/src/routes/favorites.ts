@@ -26,7 +26,7 @@ export const favorites = new Hono<AuthEnv>()
          FROM favorites
          JOIN experiences ON experiences.id = favorites.experience_id
          LEFT JOIN provider_verifications ON provider_verifications.user_id = experiences.provider_id
-         WHERE favorites.user_id = ? AND experiences.published = 1
+         WHERE favorites.user_id = ? AND experiences.published = 1 AND experiences.hidden_at IS NULL
          ORDER BY favorites.created_at DESC, favorites.experience_id DESC`,
       )
         .bind(userId)
@@ -48,7 +48,7 @@ export const favorites = new Hono<AuthEnv>()
       const now = Math.floor(Date.now() / 1000);
       try {
         const experience = await c.env.DB.prepare(
-          "SELECT id FROM experiences WHERE id = ? AND published = 1",
+          "SELECT id FROM experiences WHERE id = ? AND published = 1 AND hidden_at IS NULL",
         )
           .bind(experienceId)
           .first<{ id: number }>();

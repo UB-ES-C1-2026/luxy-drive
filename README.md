@@ -544,11 +544,28 @@ proveedor). La denuncia **no** oculta el anuncio por sí sola. Responde `201` co
 Un anuncio **ocultado** (`experiences.hidden_at`, con su motivo en `hidden_reason`) deja de
 estar disponible: desaparece del catálogo y de las ofertas, su detalle responde
 `404 not_found`, igual que sus valoraciones (`GET /api/experiences/:id/reviews`), no se puede
-solicitar y el proveedor no puede confirmar solicitudes. Las
-denuncias se guardan en `reports`, con el estado `pending`, `hidden` o `dismissed`.
+solicitar, el proveedor no puede confirmar solicitudes y sale de los favoritos (tampoco se
+puede guardar). Las denuncias se guardan en `reports`, con el estado `pending`, `hidden` o
+`dismissed`.
 
-La revisión por un administrador (`GET /api/admin/reports` y `PATCH /api/admin/reports/:id`
-para ocultar con motivo obligatorio o descartar) llegará cuando exista el rol `admin` (#190).
+**Moderación, solo para `admin`** (`401` sin sesión, `403` al resto):
+
+- `GET /api/admin/reports` lista las denuncias, primero las pendientes y después de la más
+  reciente a la más antigua: `[{ id, experienceId, experienceTitle, reporterName, reason,
+  status, createdAt, resolvedAt, hiddenReason }]`.
+- `PATCH /api/admin/reports/:id` resuelve una denuncia pendiente y responde `200` con ella:
+  - `{ "status": "hidden", "reason": "Fotos engañosas" }` oculta el anuncio con ese motivo
+    (obligatorio) y da por resueltas todas sus denuncias pendientes. Si ya estaba ocultado,
+    conserva el primer motivo.
+  - `{ "status": "dismissed" }` descarta la denuncia sin tocar el anuncio.
+
+| Caso | Status | Cuerpo |
+| --- | --- | --- |
+| Ocultar sin motivo, en blanco o de más de 500 caracteres | `400` | `{ "error": "invalid_reason" }` |
+| `status` distinto de `hidden` o `dismissed` | `400` | `{ "error": "invalid_status" }` |
+| `id` no es un entero positivo | `400` | `{ "error": "invalid_id" }` |
+| La denuncia no existe | `404` | `{ "error": "not_found" }` |
+| La denuncia ya estaba resuelta | `409` | `{ "error": "already_resolved" }` |
 
 ### Ofertas especiales de un anuncio propio (US-016.b)
 
