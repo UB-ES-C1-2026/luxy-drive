@@ -17,6 +17,7 @@ import {
   Text,
   TextLink,
   TopNav,
+  Users,
 } from "@luxydrive/ui";
 import { createFileRoute, createLink, Link, useRouter } from "@tanstack/react-router";
 import type { ReactNode } from "react";
@@ -24,6 +25,7 @@ import { AccountNav } from "../account-nav";
 import { client } from "../api";
 import { ensureFavoritesLoaded, useFavorites } from "../favorites";
 import { listingImage } from "../listing-image";
+import { seatsLeftLabel } from "../shared-seats";
 
 export const Route = createFileRoute("/ofertas")({
   loader: async () => {
@@ -101,26 +103,42 @@ function Offers() {
         </Notice>
       )}
       <ListingGrid>
-        {offers.map((offer) => (
-          <li key={offer.id}>
-            <ListingCard
-              category={offer.category}
-              image={listingImage(offer)}
-              badge={offerBadge[offer.offerType]}
-              title={offer.title}
-              href={`/experiencias/${offer.id}`}
-              location={`${categoryLabel[offer.category]} · ${offer.location} · ${serviceDate.format(new Date(offer.serviceAt))}`}
-              dates={`Oferta hasta el ${expiryDate.format(new Date(offer.offerExpiresAt))}`}
-              price={offer.price}
-              originalPrice={offer.originalPrice}
-              priceUnit={offer.priceUnit}
-              saved={canFavorite ? isSaved(offer.id) : undefined}
-              onSavedChange={
-                canFavorite ? () => void toggleFavorite(offer.id, "/ofertas") : undefined
-              }
-            />
-          </li>
-        ))}
+        {offers.map((offer) => {
+          const isShared = offer.bookingMode === "shared";
+          const expiryText = `Oferta hasta el ${expiryDate.format(new Date(offer.offerExpiresAt))}`;
+          return (
+            <li key={offer.id}>
+              <ListingCard
+                category={offer.category}
+                image={listingImage(offer)}
+                badge={
+                  isShared ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      {offerBadge[offer.offerType]}
+                      <OfferBadge icon={<Users aria-hidden />}>Experiencia compartida</OfferBadge>
+                    </div>
+                  ) : (
+                    offerBadge[offer.offerType]
+                  )
+                }
+                title={offer.title}
+                href={`/experiencias/${offer.id}`}
+                location={`${categoryLabel[offer.category]} · ${offer.location} · ${serviceDate.format(new Date(offer.serviceAt))}`}
+                dates={
+                  isShared ? `${expiryText} · ${seatsLeftLabel(offer.availableSeats)}` : expiryText
+                }
+                price={isShared ? offer.pricePerSeat : offer.price}
+                originalPrice={isShared ? undefined : offer.originalPrice}
+                priceUnit={isShared ? "por plaza" : offer.priceUnit}
+                showCents={isShared}
+                saved={canFavorite ? isSaved(offer.id) : undefined}
+                onSavedChange={
+                  canFavorite ? () => void toggleFavorite(offer.id, "/ofertas") : undefined
+                }
+              />
+            </li>
+          );
+        })}
       </ListingGrid>
     </OffersPage>
   );

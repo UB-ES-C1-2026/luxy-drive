@@ -63,6 +63,10 @@ it("lists available experiences with the catalog contract", async () => {
       currency: "EUR",
       priceUnit: "experiencia completa",
       offerType: "empty_leg",
+      bookingMode: "private",
+      availableSeats: 6,
+      pricePerSeat: 208.42,
+      verified: false,
       imageUrl: null,
     },
   ]);

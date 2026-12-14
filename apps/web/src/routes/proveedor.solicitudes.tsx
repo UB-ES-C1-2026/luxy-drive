@@ -2,6 +2,7 @@ import {
   Button,
   ButtonLink,
   EmptyState,
+  formatPriceCents,
   Heading,
   MessageSquare,
   Notice,
@@ -119,6 +120,10 @@ function ProviderRequests() {
                   <time dateTime={request.serviceAt}>
                     {formatReservationDate(request.serviceAt)}
                   </time>
+                  {request.seats !== undefined && request.seats > 1
+                    ? ` · ${request.seats} plazas`
+                    : ""}
+                  {request.price !== undefined ? ` · ${formatPriceCents(request.price)}` : ""}
                 </Text>
               </div>
               <div className="flex flex-wrap gap-2">

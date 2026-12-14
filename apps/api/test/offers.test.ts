@@ -67,6 +67,10 @@ it("lists an active offer with original and discounted price", async () => {
       priceUnit: "experiencia completa",
       offerType: "last_minute",
       offerExpiresAt: new Date((now + 3600) * 1000).toISOString(),
+      bookingMode: "private",
+      availableSeats: 7,
+      pricePerSeat: 685.72,
+      verified: false,
       imageUrl: null,
     },
   ]);

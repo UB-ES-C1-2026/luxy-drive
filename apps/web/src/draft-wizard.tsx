@@ -13,6 +13,8 @@ import {
   Text,
   TextArea,
   TextInput,
+  User,
+  Users,
 } from "@luxydrive/ui";
 import type { InferResponseType } from "hono/client";
 import { type FormEvent, type ReactNode, useState } from "react";
@@ -35,6 +37,18 @@ const categoryIcon: Record<ListingCategory, ReactNode> = {
   camper: <Caravan aria-hidden />,
 };
 
+export type BookingMode = "private" | "shared";
+
+export const bookingModeLabel: Record<BookingMode, string> = {
+  private: "Experiencia privada completa",
+  shared: "Experiencia abierta por plazas",
+};
+
+const bookingModeIcon: Record<BookingMode, ReactNode> = {
+  private: <User aria-hidden />,
+  shared: <Users aria-hidden />,
+};
+
 type Step = {
   field:
     | "title"
@@ -42,11 +56,12 @@ type Step = {
     | "vehicle"
     | "location"
     | "capacity"
+    | "bookingMode"
     | "price"
     | "serviceAt"
     | "imageUrl"
     | "description";
-  kind: "text" | "choice" | "number" | "price" | "datetime" | "image" | "long";
+  kind: "text" | "choice" | "bookingMode" | "number" | "price" | "datetime" | "image" | "long";
   /** Etiqueta corta, para el resumen. */
   label: string;
   /** No hace falta para publicar; vacío no es un dato pendiente. */
@@ -137,6 +152,17 @@ export const steps: Step[] = [
     show: (draft) => (draft.capacity === null ? "" : `Hasta ${draft.capacity} personas`),
   },
   {
+    field: "bookingMode",
+    kind: "bookingMode",
+    label: "Modalidad",
+    question: "¿Cómo se reserva esta experiencia?",
+    help: "Puedes ofrecerla como experiencia privada completa o abierta por plazas.",
+    invalid: "Elige una modalidad de la lista.",
+    valid: (value) => !value || value in bookingModeLabel,
+    read: (draft) => draft.bookingMode,
+    show: (draft) => bookingModeLabel[draft.bookingMode],
+  },
+  {
     field: "price",
     kind: "price",
     label: "Precio",
@@ -195,6 +221,7 @@ const errorField: Record<string, Step["field"]> = {
   invalid_vehicle: "vehicle",
   invalid_location: "location",
   invalid_capacity: "capacity",
+  invalid_booking_mode: "bookingMode",
   invalid_price: "price",
   invalid_service_at: "serviceAt",
   service_at_in_past: "serviceAt",
@@ -233,6 +260,9 @@ const withdrawn: Problem = {
 // cambiarlo hasta terminarla (US-016), aunque ya haya caducado.
 const endOfferFirst =
   "Termina antes la oferta especial de este anuncio, en «Lanzar una oferta», para cambiar el precio.";
+
+const bookingModeLocked =
+  "Deja la modalidad como estaba: este anuncio ya tiene reservas pendientes o confirmadas.";
 
 const listingChanged: Problem = {
   title: "El anuncio ha cambiado mientras guardabas",
@@ -309,6 +339,7 @@ export function DraftStep({
         const { error: code } = await res.json();
         if (code === "already_withdrawn") return setProblem(withdrawn);
         if (code === "offer_active") return setError(endOfferFirst);
+        if (code === "booking_mode_locked") return setError(bookingModeLocked);
         if (code === "listing_changed") return setProblem(listingChanged);
       }
       setProblem(saveFailed);
@@ -360,6 +391,21 @@ export function DraftStep({
           value={value}
           onChange={(next) => {
             // Como en un formulario conversacional: elegir ya responde y pasa a la siguiente.
+            setValue(next);
+            void save(next, false);
+          }}
+        />
+      ) : step.kind === "bookingMode" ? (
+        <ChoiceCards
+          label={step.question}
+          className="sm:grid-cols-2"
+          options={(Object.keys(bookingModeLabel) as BookingMode[]).map((mode) => ({
+            value: mode,
+            label: bookingModeLabel[mode],
+            icon: bookingModeIcon[mode],
+          }))}
+          value={value || "private"}
+          onChange={(next) => {
             setValue(next);
             void save(next, false);
           }}
