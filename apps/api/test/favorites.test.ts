@@ -163,6 +163,7 @@ it("saves, lists, isolates per user, and removes favorites idempotently", async 
       currency: "EUR",
       priceUnit: "experiencia completa",
       offerType: "standard",
+      verified: false,
     },
     {
       id: 1,
@@ -174,6 +175,7 @@ it("saves, lists, isolates per user, and removes favorites idempotently", async 
       currency: "EUR",
       priceUnit: "experiencia completa",
       offerType: "standard",
+      verified: false,
     },
   ]);
 
