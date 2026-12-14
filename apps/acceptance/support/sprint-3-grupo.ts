@@ -300,13 +300,13 @@ export async function openProviderConversation(page: Page, title: string) {
 export const NOTIFICATIONS_PATH = "/api/notifications";
 export const readNotificationPath = (id: number) => `/api/notifications/${id}/read`;
 export const READ_ALL_PATH = "/api/notifications/read-all";
+// PR #196: solo PATCH; las preferencias se leen en GET /api/notifications.
 export const PREFERENCES_PATH = "/api/notifications/preferences";
-// SUPUESTO: GET de la misma ruta de preferencias (la issue solo nombra el PATCH).
-// SUPUESTO: campo JSON de la preferencia notify_reservation_changes (ISSUE #169).
+// PR #196: campo JSON de la preferencia notify_reservation_changes (ISSUE #169).
 export const RESERVATION_CHANGES_FIELD = "reservationChanges";
 
-// SUPUESTO: respuesta de GET /api/notifications: los avisos de la sesión, del más nuevo al
-// más antiguo, y cuántos quedan sin leer (el contador de ISSUE #170).
+// PR #196: GET /api/notifications devuelve los avisos de la sesión, del más nuevo al más
+// antiguo, cuántos quedan sin leer (el contador de ISSUE #170) y sus preferencias.
 export type Notification = {
   id: number;
   reservationId: number;
@@ -315,7 +315,11 @@ export type Notification = {
   read: boolean;
   createdAt: string;
 };
-export type Inbox = { unreadCount: number; notifications: Notification[] };
+export type Inbox = {
+  unreadCount: number;
+  preferences: Partial<Record<string, boolean>>;
+  notifications: Notification[];
+};
 
 // SUPUESTO: centro de avisos en /cuenta y contador en la cabecera (ISSUE #170).
 export const NOTIFICATIONS_LABEL = "Avisos";
@@ -336,9 +340,7 @@ export async function inboxOf(actor: Actor): Promise<Inbox> {
 
 /** Preferencia de avisos de reserva de la cuenta de la sesión. */
 export async function reservationChangesOf(actor: Actor): Promise<boolean | undefined> {
-  const res = await actor.get(PREFERENCES_PATH);
-  expect(res.status(), "consultar mis preferencias de avisos").toBe(200);
-  return ((await res.json()) as Partial<Record<string, boolean>>)[RESERVATION_CHANGES_FIELD];
+  return (await inboxOf(actor)).preferences?.[RESERVATION_CHANGES_FIELD];
 }
 
 /** Cambia la preferencia de avisos. Devuelve la respuesta sin comprobarla. */

@@ -158,10 +158,9 @@ test("US-024 · C4 · Otra cuenta o un visitante no consultan ni modifican los a
 
   // Sin sesión: nada.
   for (const [what, res] of [
-    ["consultar avisos", await visitor.get(NOTIFICATIONS_PATH)],
+    ["consultar avisos y preferencias", await visitor.get(NOTIFICATIONS_PATH)],
     ["marcar un aviso", await visitor.patch(readNotificationPath(noticeId), {})],
     ["marcar todos", await visitor.patch(READ_ALL_PATH, {})],
-    ["consultar preferencias", await visitor.get(PREFERENCES_PATH)],
     [
       "cambiar preferencias",
       await visitor.patch(PREFERENCES_PATH, { [RESERVATION_CHANGES_FIELD]: false }),

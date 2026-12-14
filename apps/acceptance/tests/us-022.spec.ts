@@ -6,6 +6,7 @@ import {
   averageText,
   COMMENT_LABEL,
   cancelReservationPath,
+  chooseRating,
   expect,
   expectNoHorizontalScroll,
   experienceReviewsPath,
@@ -13,28 +14,26 @@ import {
   INVALID_RATING,
   MAX_COMMENT,
   MOBILE,
+  NOT_REVIEWABLE_STATUS,
   RATE_BUTTON,
   REVIEW_INVALID_STATUS,
-  REVIEW_NOT_ALLOWED,
   REVIEW_REFUSED_STATUS,
   REVIEWED_LABEL,
   REVIEWS_PATH,
   REVIEWS_SECTION,
   type ReviewInput,
   type ReviewSummary,
-  ratingOption,
   reviewCountText,
+  SERVICE_NOT_FINISHED,
   SUBMIT_REVIEW,
   test,
 } from "../support/sprint-3-catalogo";
 
 // US-022 · Valorar una experiencia ya realizada — https://trello.com/c/gIWURbJf
-// Contrato: support/sprint-3-catalogo.ts (issues #148 y #158; status y códigos, SUPUESTO).
+// Contrato: support/sprint-3-catalogo.ts (issues #148 y #158, PR #195).
 //
-// Entorno: C1, C2 y la parte "valorar dos veces" de C3 necesitan una reserva confirmed con el
-// servicio ya pasado. Hoy no se puede crear desde fuera sin esperar y las issues #148/#158 no
-// dicen cómo: sigue pedida al equipo una ruta de QA solo para dev y staging (PETICIÓN, fixture
-// `finishedReservation`, ver el fichero de soporte).
+// C1, C2, C3 y C4 necesitan una reserva confirmed con el servicio ya pasado: el fixture
+// `finishedReservation` la prepara para el minuto siguiente y espera a que pase (hasta 90 s).
 
 const comment = () => `QA · Comentario ${randomUUID().slice(0, 8)}`;
 
@@ -60,7 +59,7 @@ test("US-022 · C1 · El cliente valora desde su cuenta una reserva ya realizada
   await item.getByRole("button", { name: RATE_BUTTON }).click();
 
   const form = page.getByRole("dialog");
-  await form.getByRole("radio", { name: ratingOption(5) }).check();
+  await chooseRating(form, 5);
   await form.getByRole("textbox", { name: COMMENT_LABEL }).fill(text);
   await form.getByRole("button", { name: SUBMIT_REVIEW }).click();
 
@@ -90,7 +89,7 @@ test("US-022 · C2 · El detalle muestra la media, el total de valoraciones y lo
   expect(created.status(), "valorar la reserva").toBe(201);
 
   const summary = await reviewsOf(visitor, reservation.experienceId);
-  expect(summary, "media y total").toMatchObject({ average: 4, total: 1 });
+  expect(summary, "media y total").toMatchObject({ average: 4, count: 1 });
   expect(
     summary.reviews.map((r) => r.comment),
     "comentarios",
@@ -129,14 +128,14 @@ test("US-022 · C3 · Una reserva pendiente, rechazada, anulada, futura o ya val
   });
   expect(confirm.status(), "confirmar la solicitud").toBe(200);
 
-  for (const [what, reservation] of [
-    ["pending", pending],
-    ["rejected", rejected],
-    ["confirmed con servicio futuro", future],
+  for (const [what, reservation, error] of [
+    ["pending", pending, NOT_REVIEWABLE_STATUS],
+    ["rejected", rejected, NOT_REVIEWABLE_STATUS],
+    ["confirmed con servicio futuro", future, SERVICE_NOT_FINISHED],
   ] as const) {
     const res = await review(reservation.id);
     expect(res.status(), `valorar una reserva ${what}`).toBe(REVIEW_REFUSED_STATUS);
-    expect(await res.json(), `valorar una reserva ${what}`).toEqual(REVIEW_NOT_ALLOWED);
+    expect(await res.json(), `valorar una reserva ${what}`).toEqual(error);
   }
 
   // cancelled llega con US-026 (mismo sprint).
@@ -145,7 +144,7 @@ test("US-022 · C3 · Una reserva pendiente, rechazada, anulada, futura o ya val
   expect(cancel.status(), "anular la solicitud (US-026)").toBe(200);
   const onCancelled = await review(cancelled.id);
   expect(onCancelled.status(), "valorar una reserva cancelled").toBe(REVIEW_REFUSED_STATUS);
-  expect(await onCancelled.json(), "valorar una reserva cancelled").toEqual(REVIEW_NOT_ALLOWED);
+  expect(await onCancelled.json(), "valorar una reserva cancelled").toEqual(NOT_REVIEWABLE_STATUS);
 
   // Valorar dos veces la misma reserva. El cliente abre el formulario en /cuenta y, mientras
   // tanto, la reserva se valora desde otra pestaña: al enviar, el formulario explica el motivo.
@@ -159,7 +158,7 @@ test("US-022 · C3 · Una reserva pendiente, rechazada, anulada, futura o ya val
     .getByRole("button", { name: RATE_BUTTON })
     .click();
   const form = page.getByRole("dialog");
-  await form.getByRole("radio", { name: ratingOption(4) }).check();
+  await chooseRating(form, 4);
   await form.getByRole("textbox", { name: COMMENT_LABEL }).fill(comment());
 
   const first = await done.client.post(REVIEWS_PATH, {
@@ -211,7 +210,7 @@ test("US-022 · C4 · Puntuación fuera de 1-5 o comentario vacío o de más de 
     expect(res.status(), what).toBe(REVIEW_INVALID_STATUS);
     expect(await res.json(), what).toEqual(error);
   }
-  expect((await reviewsOf(client, pendingListing.id)).total, "no se registra nada").toBe(0);
+  expect((await reviewsOf(client, pendingListing.id)).count, "no se registra nada").toBe(0);
 
   // En escritorio y a 375 px, el formulario marca el campo y explica el error a su lado.
   const done = await finishedReservation();
@@ -226,7 +225,7 @@ test("US-022 · C4 · Puntuación fuera de 1-5 o comentario vacío o de más de 
       .getByRole("button", { name: RATE_BUTTON })
       .click();
     const form = page.getByRole("dialog");
-    await form.getByRole("radio", { name: ratingOption(5) }).check();
+    await chooseRating(form, 5);
     const field = form.getByRole("textbox", { name: COMMENT_LABEL });
     await field.fill("");
     await form.getByRole("button", { name: SUBMIT_REVIEW }).click();
@@ -239,7 +238,7 @@ test("US-022 · C4 · Puntuación fuera de 1-5 o comentario vacío o de más de 
     await page.close();
   }
   expect(
-    (await reviewsOf(done.client, done.reservation.experienceId)).total,
+    (await reviewsOf(done.client, done.reservation.experienceId)).count,
     "no se registra ninguna valoración",
   ).toBe(0);
 });

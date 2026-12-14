@@ -63,15 +63,10 @@ export const SEATS_ERROR = /plaza/i;
 
 // ISSUE #139: POST /api/reservations/:id/pay paga una reserva propia confirmada.
 export const paymentPath = (reservationId: number) => `/api/reservations/${reservationId}/pay`;
-// SUPUESTO: endpoint para consultar una sola reserva propia (C4: «ver el comprobante»). Ninguna
-// issue lo nombra.
-export const reservationPath = (reservationId: number) => `/api/reservations/${reservationId}`;
-// SUPUESTO: cuerpo del pago: método ficticio e importe que el cliente confirma.
+// PR #194: cuerpo del pago: método ficticio («test_card» o «test_transfer») e importe en euros.
 export const TEST_PAYMENT_METHOD = "test_card";
-// ISSUE #139: paid_at y payment_reference en BD; el pago devuelve referencia y fecha UTC.
-// SUPUESTO: nombres camelCase en el JSON de la reserva.
-export const PAID_AT_FIELD = "paidAt";
-export const PAYMENT_REFERENCE_FIELD = "paymentReference";
+// PR #194: un pago aceptado responde 201 con la reserva ya pagada.
+export const PAID = 201;
 // ISSUE #139: códigos de error del pago.
 export const ALREADY_PAID = "already_paid";
 export const INVALID_RESERVATION_STATUS = "invalid_reservation_status";
@@ -125,9 +120,15 @@ export type ReservationS3 = {
   status: "pending" | "confirmed" | "rejected" | "cancelled";
   price: number;
   seats?: number;
-  paidAt?: string | null;
-  paymentReference?: string | null;
+  // PR #194: el comprobante del pago, o null mientras no está pagada.
+  payment?: Payment | null;
 };
+
+export type Payment = { reference: string; method: string; paidAt: string };
+
+/** El comprobante de una reserva, o null si no está pagada (o no es del cliente). */
+export const paymentOf = (reservation: ReservationS3 | undefined): Payment | null =>
+  reservation?.payment ?? null;
 
 const eurCents = new Intl.NumberFormat("es-ES", {
   style: "currency",

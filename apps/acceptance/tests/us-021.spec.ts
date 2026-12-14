@@ -9,19 +9,18 @@ import {
   INVALID_RESERVATION_STATUS,
   madridDate,
   myReservations,
-  PAID_AT_FIELD,
+  PAID,
   PAID_LABEL,
   PAY_BUTTON,
   PAYMENT_METHOD_OPTION,
-  PAYMENT_REFERENCE_FIELD,
   pay,
+  paymentOf,
   publishListingWith,
-  reservationPath,
   reservationRow,
 } from "../support/sprint-3-reservas";
 
 // US-021 · Pagar una reserva confirmada — https://trello.com/c/HoaIScMT
-// Contrato: support/sprint-3-reservas.ts (issues #139 y #155).
+// Contrato: support/sprint-3-reservas.ts (issues #139 y #155, PR #194).
 
 /** Una reserva del cliente sobre un anuncio nuevo del proveedor, en el estado pedido. */
 async function reservationIn(
@@ -43,10 +42,10 @@ test("US-021 · C1 · El cliente paga su reserva confirmada con un método de pr
   const { listing, reservation } = await reservationIn(provider, client, "confirmed");
 
   // La reserva confirmada está pendiente de pago.
-  expect((await myReservations(client)).get(reservation.id), "pendiente de pago").toHaveProperty(
-    PAID_AT_FIELD,
-    null,
-  );
+  expect(
+    paymentOf((await myReservations(client)).get(reservation.id)),
+    "pendiente de pago",
+  ).toBeNull();
 
   const page = await client.context.newPage();
   await page.goto("/cuenta");
@@ -60,9 +59,9 @@ test("US-021 · C1 · El cliente paga su reserva confirmada con un método de pr
   await dialog.getByRole("button", { name: CONFIRM_PAYMENT_BUTTON }).click();
   await expect(row).toContainText(PAID_LABEL);
 
-  const paid = (await myReservations(client)).get(reservation.id);
-  const reference = paid?.[PAYMENT_REFERENCE_FIELD];
-  const paidAt = paid?.[PAID_AT_FIELD];
+  const paid = paymentOf((await myReservations(client)).get(reservation.id));
+  const reference = paid?.reference;
+  const paidAt = paid?.paidAt;
   expect(reference, "referencia del pago").toEqual(expect.stringMatching(/\S/));
   expect(paidAt, "fecha del pago").toEqual(expect.any(String));
   // Guardada ahora mismo, y enseñada en hora de Madrid.
@@ -81,16 +80,16 @@ test("US-021 · C2 · Una reserva pagada se ve pagada con su referencia, sin acc
   const { listing, reservation } = await reservationIn(provider, client, "confirmed");
 
   const first = await pay(client, reservation.id, reservation.price);
-  expect(first.status(), "primer pago").toBe(200);
-  const reference = (await myReservations(client)).get(reservation.id)?.[PAYMENT_REFERENCE_FIELD];
+  expect(first.status(), "primer pago").toBe(PAID);
+  const reference = paymentOf((await myReservations(client)).get(reservation.id))?.reference;
   expect(reference, "referencia del pago").toEqual(expect.stringMatching(/\S/));
 
   // Repetir el pago no registra un segundo pago.
   const again = await pay(client, reservation.id, reservation.price);
   expect(again.status(), "repetir el pago").toBe(409);
   expect(await again.json()).toEqual({ error: ALREADY_PAID });
-  const after = (await myReservations(client)).get(reservation.id);
-  expect(after?.[PAYMENT_REFERENCE_FIELD], "la referencia no cambia").toBe(reference);
+  const after = paymentOf((await myReservations(client)).get(reservation.id));
+  expect(after?.reference, "la referencia no cambia").toBe(reference);
 
   // Al volver a su cuenta.
   const page = await client.context.newPage();
@@ -125,7 +124,7 @@ test("US-021 · C3 · Una reserva pendiente, rechazada o anulada no ofrece el pa
   const unpaid = await myReservations(client);
   for (const { reservation } of [pending, rejected, cancelled]) {
     const now = unpaid.get(reservation.id);
-    expect(now?.[PAID_AT_FIELD] ?? null, "sigue sin pagar").toBeNull();
+    expect(paymentOf(now), "sigue sin pagar").toBeNull();
     expect(now?.status, "su estado no cambia").toBe(before.get(reservation.id)?.status);
   }
 
@@ -157,23 +156,20 @@ test("US-021 · C4 · Otro cliente o alguien sin sesión no puede pagar la reser
   expect(paidByVisitor.status(), "pagar sin sesión").toBe(401);
 
   // No se ha registrado ningún pago: el titular la ve sin pagar y aún puede pagarla.
-  const own = await owner.get(reservationPath(reservation.id));
-  expect(own.status(), "el titular consulta su reserva").toBe(200);
-  expect(await own.json(), "no se ha registrado ningún pago").toHaveProperty(PAID_AT_FIELD, null);
+  expect(
+    paymentOf((await myReservations(owner)).get(reservation.id)),
+    "no se ha registrado ningún pago",
+  ).toBeNull();
   const paid = await pay(owner, reservation.id, reservation.price);
-  expect(paid.status(), "el titular paga").toBe(200);
-  const reference = (await myReservations(owner)).get(reservation.id)?.[PAYMENT_REFERENCE_FIELD];
+  expect(paid.status(), "el titular paga").toBe(PAID);
+  const reference = paymentOf((await myReservations(owner)).get(reservation.id))?.reference;
   expect(reference, "referencia del pago").toEqual(expect.stringMatching(/\S/));
 
-  // Nadie más ve el comprobante.
-  const seenByOther = await other.get(reservationPath(reservation.id));
-  expect(seenByOther.status(), "otro cliente consulta el comprobante").toBe(403);
+  // PR #194: el comprobante solo se ve en la lista de reservas propias; no hay otra ruta.
+  const seenByOther = await other.get("/api/reservations");
+  expect(seenByOther.status(), "otro cliente consulta sus reservas").toBe(200);
   expect(await seenByOther.text(), "sin datos ajenos").not.toContain(reference ?? "");
-  const seenByVisitor = await visitor.get(reservationPath(reservation.id));
-  expect(seenByVisitor.status(), "consultar el comprobante sin sesión").toBe(401);
+  const seenByVisitor = await visitor.get("/api/reservations");
+  expect(seenByVisitor.status(), "consultar reservas sin sesión").toBe(401);
   expect(await seenByVisitor.text(), "sin datos ajenos").not.toContain(reference ?? "");
-  expect(
-    [...(await myReservations(other)).keys()],
-    "no aparece entre las reservas del otro cliente",
-  ).not.toContain(reservation.id);
 });

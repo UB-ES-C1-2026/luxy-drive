@@ -1,6 +1,14 @@
 import { randomUUID } from "node:crypto";
 import type { BrowserContext, Locator, Page } from "@playwright/test";
-import { Actor, test as base, expect, inDays, type Listing, madridLocal } from "./actors";
+import {
+  Actor,
+  test as base,
+  expect,
+  inDays,
+  type Listing,
+  madridLocal,
+  nextMinute,
+} from "./actors";
 
 /*
  * Contrato de US-015, US-017, US-022 y US-029 (Sprint 3) para los tests de aceptación.
@@ -205,24 +213,25 @@ export function heartFill(heart: Locator) {
 // ─── US-022 · Valoraciones ──────────────────────────────────────────────────────────────
 
 // ISSUE #148: POST /api/reviews, una vez por reserva confirmed ya realizada del cliente.
-// SUPUESTO: cuerpo con la reserva, la puntuación y el comentario.
+// PR #195: cuerpo con la reserva, la puntuación y el comentario.
 export const REVIEWS_PATH = "/api/reviews";
 export type ReviewInput = { reservationId: number; rating: number; comment: string };
-// ISSUE #148: GET /api/experiences/:id/reviews (o incluido en el detalle) con media, total y
-// lista del más reciente al más antiguo. SUPUESTO: la ruta propia y los nombres de los campos.
+// ISSUE #148 y PR #195: GET /api/experiences/:id/reviews con la media (null sin valoraciones),
+// el número de valoraciones y la lista del más reciente al más antiguo.
 export const experienceReviewsPath = (experienceId: number) =>
   `/api/experiences/${experienceId}/reviews`;
 export type ReviewSummary = {
-  average: number;
-  total: number;
+  average: number | null;
+  count: number;
   reviews: { rating: number; comment: string; createdAt: string }[];
 };
 
-// SUPUESTO: status y códigos de error. Ni el criterio nuevo ni la issue #148 los fijan (el
-// criterio antiguo decía 409 para las reservas no valorables y 400 para el formato).
+// PR #195: 409 para las reservas que no se pueden valorar, con el motivo en el código, y 400
+// para el formato.
 export const REVIEW_REFUSED_STATUS = 409;
 export const REVIEW_INVALID_STATUS = 400;
-export const REVIEW_NOT_ALLOWED = { error: "review_not_allowed" };
+export const NOT_REVIEWABLE_STATUS = { error: "invalid_reservation_status" };
+export const SERVICE_NOT_FINISHED = { error: "service_not_finished" };
 export const ALREADY_REVIEWED = { error: "already_reviewed" };
 export const INVALID_RATING = { error: "invalid_rating" };
 export const INVALID_COMMENT = { error: "invalid_comment" };
@@ -236,7 +245,22 @@ export const cancelReservationPath = (reservationId: number) =>
 // ISSUE #158: botón "Valorar experiencia" en /cuenta y formulario en un modal.
 export const RATE_BUTTON = "Valorar experiencia";
 // SUPUESTO: nombres accesibles del selector de estrellas, del comentario y del envío.
-export const ratingOption = (stars: number) => `${stars} estrellas`;
+export const ratingOption = (stars: number) => (stars === 1 ? "1 estrella" : `${stars} estrellas`);
+
+/**
+ * Elige la puntuación como un usuario: pulsa la estrella visible. El radio de StarRatingInput es
+ * `sr-only` dentro de su <label>, así que se pulsa la etiqueta y se comprueba el radio.
+ */
+export async function chooseRating(form: Locator, stars: number) {
+  const name = { name: ratingOption(stars), exact: true };
+  const radio = form.getByRole("radio", name);
+  // El filtro `has` se busca dentro de cada <label>: va relativo a la página, no al diálogo.
+  await form
+    .locator("label")
+    .filter({ has: form.page().getByRole("radio", name) })
+    .click();
+  await expect(radio, `${ratingOption(stars)} marcadas`).toBeChecked();
+}
 export const COMMENT_LABEL = "Comentario";
 export const SUBMIT_REVIEW = "Enviar valoración";
 // CRITERIO: «la reserva se muestra como valorada». SUPUESTO: con este texto.
@@ -260,23 +284,12 @@ export type FinishedReservation = {
 };
 
 /*
- * PETICIÓN AL EQUIPO (US-022). Las issues #148 y #158 (revisadas el 12-12-2026) no dicen cómo
- * preparar este dato, así que la petición sigue abierta.
- * Valorar exige una reserva confirmed con service_at <= now.
- * Desde fuera no hay forma legítima de conseguirla al momento (comprobado contra dev el
- * 12-12-2026): la API rechaza crear o editar un anuncio con fecha pasada (400
- * service_at_in_past), no admite segundos (400 invalid_service_at) y lo mínimo es el minuto
- * siguiente, así que habría que esperar hasta 60 s a que pase el servicio. Un seed fijo no
- * sirve: cada reserva solo se valora una vez y los tests se repiten.
- *
- * Se pide una ruta solo para dev y staging (nunca en producción, APP_ENV), que con la sesión
- * del cliente cree un anuncio ficticio ya realizado y una reserva confirmed suya:
- *   POST /api/qa/finished-reservation  →  201 { id, experienceId, experienceTitle, serviceAt,
- *                                             status: "confirmed", ... } (forma de /api/reservations)
- * Si el equipo prefiere otra vía (seed por test, reloj inyectable…), solo cambia este helper.
+ * Reserva ya realizada (US-022). Valorar exige una reserva confirmed con service_at <= now y la
+ * API no deja crear anuncios con fecha pasada ni con segundos. Así que el fixture la prepara como
+ * un usuario real: anuncio para el próximo minuto, solicitud, confirmación del proveedor y espera
+ * a que pase la hora del servicio (como mucho 90 s). Sin rutas de QA ni datos sembrados.
  */
-// PETICIÓN: ruta de QA solo para dev y staging; hoy no existe.
-export const QA_FINISHED_RESERVATION_PATH = "/api/qa/finished-reservation";
+const SERVICE_MARGIN_SECONDS = 30;
 
 type Fixtures = {
   /** Un cliente nuevo con una reserva confirmed cuyo servicio ya ha pasado. */
@@ -312,21 +325,32 @@ export async function suggestionIds(actor: Actor, experienceId: number): Promise
 // ─── Fixture ────────────────────────────────────────────────────────────────────────────
 
 export const test = base.extend<Fixtures>({
-  finishedReservation: async ({ signUp }, use) => {
+  finishedReservation: async ({ signUp }, use, testInfo) => {
     await use(async () => {
+      // Hay que esperar al reloj real: el test tiene ese tiempo de más.
+      testInfo.setTimeout(testInfo.timeout + 120_000);
+      const provider = await signUp("provider");
       const client = await signUp("client");
-      const res = await client.post(QA_FINISHED_RESERVATION_PATH);
-      expect(
-        res.status(),
-        `el entorno necesita ${QA_FINISHED_RESERVATION_PATH} (petición al equipo, ver support/sprint-3-catalogo.ts)`,
-      ).toBe(201);
-      const reservation = (await res.json()) as FinishedReservation;
-      expect(reservation.status, "reserva confirmada").toBe("confirmed");
-      expect(
-        new Date(reservation.serviceAt).getTime(),
-        "servicio ya realizado",
-      ).toBeLessThanOrEqual(Date.now());
-      return { client, reservation };
+      const serviceAt = nextMinute(SERVICE_MARGIN_SECONDS);
+      const listing = await provider.publishListing({ serviceAt: madridLocal(serviceAt) });
+      const requested = await client.requestReservation(listing.id);
+      const confirm = await provider.patch(`/api/provider/reservations/${requested.id}`, {
+        status: "confirmed",
+      });
+      expect(confirm.status(), "confirmar la solicitud").toBe(200);
+
+      // Espera a que el servidor haya pasado la hora del servicio.
+      await expect
+        .poll(() => client.serverNow(), { timeout: 100_000, intervals: [5_000] })
+        .toBeGreaterThan(serviceAt.getTime());
+
+      const mine = await client.get("/api/reservations");
+      expect(mine.status(), "consultar mis reservas").toBe(200);
+      const reservation = ((await mine.json()) as FinishedReservation[]).find(
+        (r) => r.id === requested.id,
+      );
+      expect(reservation?.status, "reserva confirmada").toBe("confirmed");
+      return { client, reservation: reservation as FinishedReservation };
     });
   },
 
