@@ -1,4 +1,4 @@
-import type { HTMLAttributes, ReactNode } from "react";
+import { type HTMLAttributes, type ReactNode, useState } from "react";
 import { Rating } from "./badges";
 import { HeartButton } from "./button";
 import { Caravan, Plane, Sailboat } from "./icons";
@@ -12,16 +12,26 @@ const placeholderIcon: Record<ListingCategory, ReactNode> = {
   camper: <Caravan aria-hidden />,
 };
 
+export type ListingImage = {
+  src: string;
+  alt: string;
+  /** Se muestra si `src` no carga, con el mismo `alt`. */
+  fallbackSrc?: string;
+};
+
 export type ListingPhotoProps = {
   category: ListingCategory;
-  image?: { src: string; alt: string };
+  image?: ListingImage;
   /** Relación de aspecto: 1:1 (tarjeta) o 4:3 (banner de detalle). */
   aspect?: "square" | "landscape";
   className?: string;
   children?: ReactNode;
 };
 
-/** Foto del anuncio con esquinas `rounded.md`. Sin imagen, muestra un placeholder neutro con el icono de la categoría. */
+/**
+ * Foto del anuncio con esquinas `rounded.md`. Si no carga, prueba `fallbackSrc`; sin imagen
+ * (o si tampoco carga), muestra un placeholder neutro con el icono de la categoría.
+ */
 export function ListingPhoto({
   category,
   image,
@@ -38,7 +48,12 @@ export function ListingPhoto({
       )}
     >
       {image ? (
-        <img src={image.src} alt={image.alt} className="size-full object-cover" loading="lazy" />
+        // Una dirección nueva vuelve a empezar por su `src`.
+        <PhotoImage
+          key={`${image.src}|${image.fallbackSrc ?? ""}`}
+          image={image}
+          category={category}
+        />
       ) : (
         <div className="flex size-full items-center justify-center text-muted-soft [&_svg]:size-14 [&_svg]:stroke-1">
           {placeholderIcon[category]}
@@ -49,6 +64,36 @@ export function ListingPhoto({
   );
 }
 
+function PhotoImage({ image, category }: { image: ListingImage; category: ListingCategory }) {
+  const sources =
+    image.fallbackSrc && image.fallbackSrc !== image.src
+      ? [image.src, image.fallbackSrc]
+      : [image.src];
+  const [attempt, setAttempt] = useState(0);
+  const src = sources[attempt];
+
+  if (src === undefined) {
+    return (
+      <div
+        role="img"
+        aria-label={image.alt}
+        className="flex size-full items-center justify-center text-muted-soft [&_svg]:size-14 [&_svg]:stroke-1"
+      >
+        {placeholderIcon[category]}
+      </div>
+    );
+  }
+  return (
+    <img
+      src={src}
+      alt={image.alt}
+      className="size-full object-cover"
+      loading="lazy"
+      onError={() => setAttempt((value) => value + 1)}
+    />
+  );
+}
+
 export type ListingCardProps = {
   title: string;
   /** Ciudad o ruta ("Marbella → Madrid"). */
@@ -56,7 +101,7 @@ export type ListingCardProps = {
   /** Fecha o ventana de servicio ("24 oct · 18:00"). */
   dates?: string;
   category: ListingCategory;
-  image?: { src: string; alt: string };
+  image?: ListingImage;
   price: number;
   /** Unidad explícita del precio: "experiencia completa", "/ persona", "/ noche". */
   priceUnit: string;

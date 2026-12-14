@@ -55,6 +55,7 @@ it("saves a listing with only the title as a draft", async () => {
     priceUnit: "experiencia completa",
     serviceAt: null,
     bookingMode: "private",
+    imageUrl: null,
     status: "draft",
   });
 });

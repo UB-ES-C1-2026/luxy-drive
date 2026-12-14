@@ -1,6 +1,7 @@
 import { type FormEvent, type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "./button";
 import { BadgeCheck } from "./icons";
+import { StarRatingValue } from "./star-rating-input";
 import { cx, formatPrice, formatPriceCents } from "./utils";
 
 export type AvatarProps = {
@@ -60,7 +61,9 @@ export function RatingDisplay({ value, reviewCount, stats = [], className }: Rat
           {value.toLocaleString("es-ES", { minimumFractionDigits: 1, maximumFractionDigits: 2 })}
         </p>
         <p className="mt-2 text-title-md text-ink">Valoración de los clientes</p>
-        <p className="text-body-sm text-muted">{reviewCount} reseñas</p>
+        <p className="text-body-sm text-muted">
+          {reviewCount === 1 ? "1 reseña" : `${reviewCount} reseñas`}
+        </p>
       </div>
       {stats.length > 0 && (
         <dl className="flex w-full flex-wrap justify-center divide-x divide-hairline">
@@ -101,7 +104,10 @@ export function AmenityList({ items, className }: { items: Amenity[]; className?
 }
 
 export type ReviewCardProps = {
-  author: string;
+  /** Sin autor (valoraciones anónimas) la cabecera enseña la puntuación y la fecha. */
+  author?: string;
+  /** Puntuación de 1 a 5. */
+  rating?: number;
   avatarSrc?: string;
   date: string;
   children: string;
@@ -109,7 +115,14 @@ export type ReviewCardProps = {
 };
 
 /** Reseña: autor y fecha sobre un extracto de 3 líneas con "Mostrar más". */
-export function ReviewCard({ author, avatarSrc, date, children, className }: ReviewCardProps) {
+export function ReviewCard({
+  author,
+  rating,
+  avatarSrc,
+  date,
+  children,
+  className,
+}: ReviewCardProps) {
   const [expanded, setExpanded] = useState(false);
   const [overflowing, setOverflowing] = useState(false);
   const bodyRef = useRef<HTMLParagraphElement>(null);
@@ -127,13 +140,21 @@ export function ReviewCard({ author, avatarSrc, date, children, className }: Rev
   }, [expanded]);
   return (
     <article className={cx("flex flex-col gap-3", className)}>
-      <div className="flex items-center gap-3">
-        <Avatar name={author} src={avatarSrc} />
-        <div>
-          <p className="text-title-md text-ink">{author}</p>
+      {author ? (
+        <div className="flex items-center gap-3">
+          <Avatar name={author} src={avatarSrc} />
+          <div>
+            <p className="text-title-md text-ink">{author}</p>
+            {rating !== undefined && <StarRatingValue value={rating} />}
+            <p className="text-body-sm text-muted">{date}</p>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-1">
+          {rating !== undefined && <StarRatingValue value={rating} />}
           <p className="text-body-sm text-muted">{date}</p>
         </div>
-      </div>
+      )}
       <p
         ref={bodyRef}
         id={bodyId}

@@ -63,6 +63,7 @@ it("returns the detail of an available experience", async () => {
     bookingMode: "private",
     availableSeats: 8,
     pricePerSeat: 812.5,
+    imageUrl: null,
     description: "Fictitious sailing day",
     vehicle: "Demo yacht",
     capacity: 8,

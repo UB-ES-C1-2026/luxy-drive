@@ -70,6 +70,7 @@ it("lists an active offer with original and discounted price", async () => {
       bookingMode: "private",
       availableSeats: 7,
       pricePerSeat: 685.72,
+      imageUrl: null,
     },
   ]);
 });

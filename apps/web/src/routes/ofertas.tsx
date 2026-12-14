@@ -23,6 +23,7 @@ import { createFileRoute, createLink, Link, useRouter } from "@tanstack/react-ro
 import type { ReactNode } from "react";
 import { AccountNav } from "../account-nav";
 import { client } from "../api";
+import { listingImage } from "../listing-image";
 import { seatsLeftLabel } from "../shared-seats";
 
 export const Route = createFileRoute("/ofertas")({
@@ -102,7 +103,7 @@ function Offers() {
             <li key={offer.id}>
               <ListingCard
                 category={offer.category}
-                image={{ src: `/images/${offer.category}.jpg`, alt: categoryLabel[offer.category] }}
+                image={listingImage(offer)}
                 badge={
                   isShared ? (
                     <div className="flex flex-wrap gap-1.5">

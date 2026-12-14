@@ -93,6 +93,8 @@ it("lists only the requests on the provider's own listings, newest first", async
       currency: "EUR",
       status: "pending",
       createdAt: expect.any(String),
+      review: null,
+      payment: null,
       clientName: "Alice",
     },
   ]);

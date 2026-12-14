@@ -15,6 +15,7 @@ type OfferRow = {
   offer_expires_at: number;
   booking_mode: "private" | "shared";
   available_seats: number;
+  image_url: string | null;
 };
 
 export const offers = new Hono<{ Bindings: Bindings }>().get("/", async (c) => {
@@ -23,7 +24,7 @@ export const offers = new Hono<{ Bindings: Bindings }>().get("/", async (c) => {
     // Without an original price above the current one there is no discount to show.
     const { results } = await c.env.DB.prepare(
       `SELECT id, title, category, location, service_at, capacity, price_cents,
-              original_price_cents, offer_type, offer_expires_at, booking_mode,
+              original_price_cents, offer_type, offer_expires_at, booking_mode, image_url,
               ${AVAILABLE_SEATS_SQL} AS available_seats
        FROM experiences
        WHERE ${AVAILABLE}
@@ -50,6 +51,7 @@ export const offers = new Hono<{ Bindings: Bindings }>().get("/", async (c) => {
         bookingMode: row.booking_mode,
         availableSeats: row.available_seats,
         pricePerSeat: seatPriceCents(row.price_cents, row.capacity) / 100,
+        imageUrl: row.image_url,
       })),
       200,
     );

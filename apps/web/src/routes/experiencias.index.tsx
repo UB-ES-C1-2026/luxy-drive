@@ -29,6 +29,7 @@ import { createFileRoute, createLink, Link, useRouter } from "@tanstack/react-ro
 import { type FormEvent, type ReactNode, useState } from "react";
 import { AccountNav } from "../account-nav";
 import { client } from "../api";
+import { listingImage } from "../listing-image";
 import { seatsLeftLabel } from "../shared-seats";
 
 const categories = ["jet", "yacht", "camper"] as const satisfies readonly ListingCategory[];
@@ -200,10 +201,7 @@ function Catalog() {
             <li key={experience.id}>
               <ListingCard
                 category={experience.category}
-                image={{
-                  src: `/images/${experience.category}.jpg`,
-                  alt: categoryLabel[experience.category],
-                }}
+                image={listingImage(experience)}
                 badge={cardBadge}
                 title={experience.title}
                 href={`/experiencias/${experience.id}`}
