@@ -28,6 +28,7 @@ import { createFileRoute, createLink, Link, useRouter } from "@tanstack/react-ro
 import { type FormEvent, type ReactNode, useState } from "react";
 import { AccountNav } from "../account-nav";
 import { client } from "../api";
+import { ensureFavoritesLoaded, useFavorites } from "../favorites";
 import { listingImage } from "../listing-image";
 
 const categories = ["jet", "yacht", "camper"] as const satisfies readonly ListingCategory[];
@@ -61,9 +62,12 @@ export const Route = createFileRoute("/experiencias/")({
   }),
   loaderDeps: ({ search }) => search,
   loader: async ({ deps }) => {
-    const res = await client.api.experiences.$get({
-      query: { category: deps.category, location: deps.location, from: deps.from, to: deps.to },
-    });
+    const [res] = await Promise.all([
+      client.api.experiences.$get({
+        query: { category: deps.category, location: deps.location, from: deps.from, to: deps.to },
+      }),
+      ensureFavoritesLoaded(),
+    ]);
     // Un 400 es un filtro que la API rechaza: se explica al usuario en vez de fallar.
     if (res.status === 400) return { status: "invalid" as const, error: (await res.json()).error };
     if (!res.ok) throw new Error("experiences_unavailable");
@@ -119,6 +123,7 @@ function Catalog() {
   const result = Route.useLoaderData();
   const { category, location, from, to } = Route.useSearch();
   const navigate = Route.useNavigate();
+  const { canFavorite, isSaved, toggleFavorite, error: favoriteError } = useFavorites();
   const clearFilters = () => navigate({ search: {} });
 
   if (result.status === "invalid") {
@@ -181,6 +186,11 @@ function Catalog() {
 
   return (
     <CatalogPage subtitle={count === 1 ? "1 experiencia" : `${count} experiencias`}>
+      {favoriteError && (
+        <Notice tone="error" title="No se ha podido actualizar tus favoritos">
+          {favoriteError}
+        </Notice>
+      )}
       <ListingGrid>
         {experiences.map((experience) => (
           <li key={experience.id}>
@@ -194,6 +204,10 @@ function Catalog() {
               dates={serviceDate.format(new Date(experience.serviceAt))}
               price={experience.price}
               priceUnit={experience.priceUnit}
+              saved={canFavorite ? isSaved(experience.id) : undefined}
+              onSavedChange={
+                canFavorite ? () => void toggleFavorite(experience.id, "/experiencias") : undefined
+              }
             />
           </li>
         ))}

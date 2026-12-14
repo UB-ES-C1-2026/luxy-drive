@@ -10,7 +10,7 @@ export type ReservationRow = {
   title: string;
   service_at: number;
   price_cents: number;
-  status: "pending" | "confirmed" | "rejected";
+  status: "pending" | "confirmed" | "rejected" | "cancelled";
   created_at: number;
   client_name: string;
   review_rating: number | null;
@@ -27,7 +27,9 @@ type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 // Every reservation query starts here, so client and provider see the same shape (SP-003).
 export const RESERVATION_SELECT = `SELECT reservations.id, reservations.experience_id,
          experiences.title, experiences.service_at, reservations.price_cents,
-         reservations.status, reservations.created_at, users.name AS client_name,
+         CASE WHEN reservations.cancelled_at IS NOT NULL THEN 'cancelled'
+              ELSE reservations.status END AS status,
+         reservations.created_at, users.name AS client_name,
          reviews.rating AS review_rating, reviews.comment AS review_comment,
          reviews.created_at AS reviewed_at,
          reservation_payments.reference AS payment_reference,
@@ -79,6 +81,8 @@ const reservationParams = z.object({
     .regex(/^[1-9]\d{0,14}$/)
     .transform(Number),
 });
+
+const CANCELLATION_WINDOW_SECONDS = 24 * 60 * 60;
 
 // The client confirms the exact amount they saw, so a different one is never charged.
 const payBody = z.object({
@@ -160,6 +164,62 @@ export const reservations = new Hono<AuthEnv>()
       return c.json({ error: "internal_error" } as const, 500);
     }
   })
+  // US-026.b: cancel an own pending reservation anytime, or a confirmed one >= 24h before service.
+  .patch(
+    "/:id/cancel",
+    zValidator("param", reservationParams, (result, c) => {
+      if (!result.success) return c.json({ error: "invalid_id" } as const, 400);
+    }),
+    async (c) => {
+      const { id } = c.req.valid("param");
+      const clientId = c.get("user").id;
+      const now = Math.floor(Date.now() / 1000);
+      const minServiceAt = now + CANCELLATION_WINDOW_SECONDS;
+      try {
+        const updated = await c.env.DB.prepare(
+          `UPDATE reservations
+           SET status = 'rejected', cancelled_at = ?, decided_at = COALESCE(decided_at, ?)
+           WHERE id = ? AND client_id = ?
+             AND (
+               status = 'pending'
+               OR (
+                 status = 'confirmed'
+                 AND EXISTS (
+                   SELECT 1 FROM experiences
+                   WHERE experiences.id = reservations.experience_id
+                     AND experiences.service_at >= ?
+                 )
+               )
+             )
+           RETURNING id`,
+        )
+          .bind(now, now, id, clientId, minServiceAt)
+          .first<{ id: number }>();
+
+        if (!updated) {
+          const existing = await c.env.DB.prepare(
+            "SELECT client_id, status FROM reservations WHERE id = ?",
+          )
+            .bind(id)
+            .first<{ client_id: number; status: ReservationRow["status"] }>();
+          if (!existing) return c.json({ error: "not_found" } as const, 404);
+          if (existing.client_id !== clientId) return c.json({ error: "forbidden" } as const, 403);
+          if (existing.status === "confirmed") {
+            return c.json({ error: "cancellation_window_closed" } as const, 409);
+          }
+          return c.json({ error: "not_cancellable" } as const, 409);
+        }
+
+        const row = await c.env.DB.prepare(`${RESERVATION_SELECT} WHERE reservations.id = ?`)
+          .bind(updated.id)
+          .first<ReservationRow>();
+        if (!row) return c.json({ error: "internal_error" } as const, 500);
+        return c.json(toReservation(row), 200);
+      } catch {
+        return c.json({ error: "internal_error" } as const, 500);
+      }
+    },
+  )
   // US-021.b: simulated (sandbox) payment of an own confirmed reservation.
   .post(
     "/:id/pay",
