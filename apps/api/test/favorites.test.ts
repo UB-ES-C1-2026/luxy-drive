@@ -163,6 +163,10 @@ it("saves, lists, isolates per user, and removes favorites idempotently", async 
       currency: "EUR",
       priceUnit: "experiencia completa",
       offerType: "standard",
+      bookingMode: "private",
+      availableSeats: 6,
+      pricePerSeat: 150,
+      imageUrl: null,
       verified: false,
     },
     {
@@ -175,6 +179,10 @@ it("saves, lists, isolates per user, and removes favorites idempotently", async 
       currency: "EUR",
       priceUnit: "experiencia completa",
       offerType: "standard",
+      bookingMode: "private",
+      availableSeats: 6,
+      pricePerSeat: 150,
+      imageUrl: null,
       verified: false,
     },
   ]);

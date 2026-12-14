@@ -3,6 +3,7 @@ import {
   CircleCheck,
   Dialog,
   EmptyState,
+  formatPriceCents,
   Heading,
   MessageSquare,
   Notice,
@@ -195,6 +196,10 @@ export function MyReservations() {
                         <time dateTime={request.serviceAt}>
                           {formatReservationDate(request.serviceAt)}
                         </time>
+                        {request.seats !== undefined && request.seats > 1
+                          ? ` · ${request.seats} plazas`
+                          : ""}
+                        {request.price !== undefined ? ` · ${formatPriceCents(request.price)}` : ""}
                       </Text>
                       {request.payment && (
                         <Text variant="body-sm" tone="muted" className="break-words">

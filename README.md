@@ -492,6 +492,7 @@ con los mismos campos y validaciones que el borrador (US-009.b y US-011.b). Ante
 | Anuncio de otro proveedor | `403` | `{ "error": "forbidden" }` (no cambia) |
 | Anuncio retirado (US-014.b) | `409` | `{ "error": "already_withdrawn" }` (no cambia) |
 | Otro precio con una oferta especial sin terminar (US-016.b) | `409` | `{ "error": "offer_active" }` (no cambia) |
+| Otro `bookingMode` con reservas pendientes o confirmadas sin anular (US-028.b) | `409` | `{ "error": "booking_mode_locked" }` (no cambia) |
 | El anuncio se retira o recibe una oferta mientras se guarda | `409` | `{ "error": "listing_changed" }` (no cambia) |
 
 Si cambia `serviceAt`, la oferta se ajusta para que siga siendo coherente: una oferta
