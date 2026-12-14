@@ -4,7 +4,7 @@ import { z } from "zod";
 import { AVAILABLE } from "../availability";
 import type { Bindings } from "../env";
 
-type ExperienceSummaryRow = {
+export type ExperienceSummaryRow = {
   id: number;
   title: string;
   category: "jet" | "yacht" | "camper";
@@ -70,7 +70,7 @@ const detailParams = z.object({
     .transform(Number),
 });
 
-function toSummary(row: ExperienceSummaryRow) {
+export function toSummary(row: ExperienceSummaryRow) {
   return {
     id: row.id,
     title: row.title,
