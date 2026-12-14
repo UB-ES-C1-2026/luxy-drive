@@ -7,6 +7,8 @@ const reservation: ReservationSummary = {
   experienceTitle: "Velero",
   serviceAt: "2026-12-10T10:00:00.000Z",
   status: "confirmed",
+  price: 900,
+  payment: null,
   review: null,
 };
 const now = Date.parse("2026-12-13T10:00:00.000Z");

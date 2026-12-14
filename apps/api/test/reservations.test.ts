@@ -82,6 +82,7 @@ it("creates a pending request on an available experience", async () => {
     status: "pending",
     createdAt: expect.any(String),
     review: null,
+    payment: null,
   });
 
   const saved = await env.DB.prepare("SELECT status, price_cents FROM reservations").first();

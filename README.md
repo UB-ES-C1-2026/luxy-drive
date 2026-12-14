@@ -890,3 +890,43 @@ Desde el frontend: `client.api.provider.reservations.$get()` y
 | Confirmar cuando la experiencia ya no está disponible | `409` | `{ "error": "not_available" }` |
 
 Rechazar una solicitud pendiente siempre está permitido.
+
+### Pagar una reserva confirmada (US-021.b)
+
+Pago **simulado** (sandbox): no hay pasarela ni cobros reales. `POST /api/reservations/:id/pay`
+con `{ "method": "test_card", "amount": 900 }` paga una reserva `confirmed` del cliente de la
+sesión. `method` es `test_card` o `test_transfer`, y `amount` debe ser exactamente el precio
+de la reserva (el que el cliente ha confirmado). Desde el frontend:
+`client.api.reservations[":id"].pay.$post({ param: { id }, json: { method, amount } })`.
+Responde `201` con la reserva, igual que en US-019.b, con su comprobante en `payment`:
+
+```json
+{
+  "id": 12,
+  "status": "confirmed",
+  "price": 900,
+  "payment": {
+    "reference": "LD-7KQ2M9XH4P",
+    "method": "test_card",
+    "paidAt": "2026-12-13T14:05:00.000Z"
+  }
+}
+```
+
+`paidAt` va en UTC; el front lo muestra en hora de Madrid. `GET /api/reservations` y
+`GET /api/provider/reservations` también devuelven `payment`, que es `null` mientras la
+reserva no está pagada. El pago se guarda en la tabla `reservation_payments`, con un único
+pago por reserva garantizado por la base de datos.
+
+| Caso | Status | Cuerpo |
+| --- | --- | --- |
+| Sin sesión | `401` | `{ "error": "unauthorized" }` |
+| Sesión de proveedor, u `Origin` distinto | `403` | `{ "error": "forbidden" }` / `{ "error": "invalid_origin" }` |
+| Reserva de otro cliente (no cambia nada) | `403` | `{ "error": "forbidden" }` |
+| `id` no es un entero positivo | `400` | `{ "error": "invalid_id" }` |
+| `method` distinto de `test_card` o `test_transfer` | `400` | `{ "error": "invalid_payment_method" }` |
+| `amount` no es un importe válido | `400` | `{ "error": "invalid_amount" }` |
+| `amount` distinto del precio de la reserva | `400` | `{ "error": "amount_mismatch" }` |
+| La reserva no existe | `404` | `{ "error": "not_found" }` |
+| Ya está pagada | `409` | `{ "error": "already_paid" }` |
+| No está `confirmed` (pendiente, rechazada…) | `409` | `{ "error": "invalid_reservation_status" }` |
