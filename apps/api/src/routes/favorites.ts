@@ -21,9 +21,11 @@ export const favorites = new Hono<AuthEnv>()
         `SELECT experiences.id, experiences.title, experiences.category, experiences.location,
                 experiences.service_at, experiences.capacity, experiences.price_cents,
                 experiences.offer_type, experiences.booking_mode, experiences.image_url,
+                CASE WHEN provider_verifications.status = 'verified' THEN 1 ELSE 0 END AS verified,
                 ${AVAILABLE_SEATS_SQL} AS available_seats
          FROM favorites
          JOIN experiences ON experiences.id = favorites.experience_id
+         LEFT JOIN provider_verifications ON provider_verifications.user_id = experiences.provider_id
          WHERE favorites.user_id = ? AND experiences.published = 1
          ORDER BY favorites.created_at DESC, favorites.experience_id DESC`,
       )

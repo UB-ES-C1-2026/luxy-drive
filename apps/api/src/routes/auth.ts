@@ -64,7 +64,7 @@ export const auth = new Hono<AuthEnv>()
       const { email, password } = c.req.valid("json");
       try {
         const user = await c.env.DB.prepare(
-          "SELECT id, name, role, password_hash FROM users WHERE email = ?",
+          "SELECT id, name, CASE WHEN is_admin = 1 THEN 'admin' ELSE role END AS role, password_hash FROM users WHERE email = ?",
         )
           .bind(email.toLowerCase())
           .first<SessionUser & { password_hash: string }>();

@@ -42,9 +42,11 @@ const positiveInt = /^[1-9]\d{0,14}$/;
 
 async function loadMeta(
   reservationId: number,
-  role: "client" | "provider",
+  role: "client" | "provider" | "admin",
   signal?: AbortSignal,
 ): Promise<ReservationThreadMeta | undefined> {
+  // Un admin no participa en ninguna reserva, así que no hay datos que mostrarle.
+  if (role === "admin") return undefined;
   try {
     if (role === "client") {
       const res = await client.api.reservations.$get({}, { init: { signal, cache: "no-store" } });

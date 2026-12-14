@@ -167,6 +167,7 @@ it("saves, lists, isolates per user, and removes favorites idempotently", async 
       availableSeats: 6,
       pricePerSeat: 150,
       imageUrl: null,
+      verified: false,
     },
     {
       id: 1,
@@ -182,6 +183,7 @@ it("saves, lists, isolates per user, and removes favorites idempotently", async 
       availableSeats: 6,
       pricePerSeat: 150,
       imageUrl: null,
+      verified: false,
     },
   ]);
 

@@ -15,6 +15,7 @@ type OfferRow = {
   offer_expires_at: number;
   booking_mode: "private" | "shared";
   available_seats: number;
+  verified: 0 | 1;
   image_url: string | null;
 };
 
@@ -23,14 +24,18 @@ export const offers = new Hono<{ Bindings: Bindings }>().get("/", async (c) => {
   try {
     // Without an original price above the current one there is no discount to show.
     const { results } = await c.env.DB.prepare(
-      `SELECT id, title, category, location, service_at, capacity, price_cents,
-              original_price_cents, offer_type, offer_expires_at, booking_mode, image_url,
+      `SELECT experiences.id, experiences.title, experiences.category, experiences.location,
+              experiences.service_at, experiences.capacity, experiences.price_cents,
+              experiences.original_price_cents, experiences.offer_type,
+              experiences.offer_expires_at, experiences.booking_mode, experiences.image_url,
+              CASE WHEN provider_verifications.status = 'verified' THEN 1 ELSE 0 END AS verified,
               ${AVAILABLE_SEATS_SQL} AS available_seats
        FROM experiences
+       LEFT JOIN provider_verifications ON provider_verifications.user_id = experiences.provider_id
        WHERE ${AVAILABLE}
-         AND offer_type IN ('last_minute', 'empty_leg')
-         AND original_price_cents > price_cents
-       ORDER BY offer_expires_at, id`,
+         AND experiences.offer_type IN ('last_minute', 'empty_leg')
+         AND experiences.original_price_cents > experiences.price_cents
+       ORDER BY experiences.offer_expires_at, experiences.id`,
     )
       .bind(now, now)
       .all<OfferRow>();
@@ -51,6 +56,7 @@ export const offers = new Hono<{ Bindings: Bindings }>().get("/", async (c) => {
         bookingMode: row.booking_mode,
         availableSeats: row.available_seats,
         pricePerSeat: seatPriceCents(row.price_cents, row.capacity) / 100,
+        verified: row.verified === 1,
         imageUrl: row.image_url,
       })),
       200,

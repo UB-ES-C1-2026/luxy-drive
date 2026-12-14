@@ -66,6 +66,7 @@ it("lists available experiences with the catalog contract", async () => {
       bookingMode: "private",
       availableSeats: 6,
       pricePerSeat: 208.42,
+      verified: false,
       imageUrl: null,
     },
   ]);

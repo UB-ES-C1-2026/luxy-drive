@@ -6,7 +6,7 @@ import { toBase64Url } from "./encoding";
 export const SESSION_COOKIE = "luxydrive_session";
 const SESSION_SECONDS = 7 * 24 * 60 * 60;
 
-export type SessionUser = { id: number; name: string; role: "client" | "provider" };
+export type SessionUser = { id: number; name: string; role: "client" | "provider" | "admin" };
 export type AuthEnv = { Bindings: Bindings; Variables: { user: SessionUser } };
 
 async function sha256(text: string) {
@@ -46,7 +46,8 @@ export const requireUser: MiddlewareHandler<AuthEnv> = async (c, next) => {
   const token = getCookie(c, SESSION_COOKIE);
   const user = token
     ? await c.env.DB.prepare(
-        `SELECT users.id, users.name, users.role FROM sessions
+        `SELECT users.id, users.name, CASE WHEN users.is_admin = 1 THEN 'admin' ELSE users.role END AS role
+         FROM sessions
          JOIN users ON users.id = sessions.user_id
          WHERE sessions.token_hash = ? AND sessions.expires_at > ?`,
       )

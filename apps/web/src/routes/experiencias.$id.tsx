@@ -32,6 +32,7 @@ import {
   TextLink,
   TopNav,
   Users,
+  VerifiedBadge,
 } from "@luxydrive/ui";
 import { createFileRoute, createLink, Link, useRouter } from "@tanstack/react-router";
 import type { InferResponseType } from "hono/client";
@@ -251,9 +252,12 @@ function ExperienceDetail() {
           <Heading as="h1" variant="display-lg" className="break-words">
             {experience.title}
           </Heading>
-          <Text tone="muted">
-            {categoryLabel[experience.category]} · {experience.location}
-          </Text>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <Text tone="muted">
+              {categoryLabel[experience.category]} · {experience.location}
+            </Text>
+            {experience.verified && <VerifiedBadge />}
+          </div>
         </div>
 
         <BookingCard

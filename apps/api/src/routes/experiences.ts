@@ -15,6 +15,7 @@ export type ExperienceSummaryRow = {
   offer_type: "standard" | "empty_leg" | "last_minute";
   booking_mode: "private" | "shared";
   available_seats: number;
+  verified: 0 | 1;
   image_url: string | null;
 };
 
@@ -86,6 +87,7 @@ export function toSummary(row: ExperienceSummaryRow) {
     bookingMode: row.booking_mode,
     availableSeats: row.available_seats,
     pricePerSeat: seatPriceCents(row.price_cents, row.capacity) / 100,
+    verified: row.verified === 1,
     imageUrl: row.image_url,
   };
 }
@@ -111,14 +113,18 @@ export const experiences = new Hono<{ Bindings: Bindings }>()
       const toAt = to ? madridStartOfDay(to, 1) : null;
       try {
         const { results } = await c.env.DB.prepare(
-          `SELECT id, title, category, location, service_at, capacity, price_cents,
-                  offer_type, booking_mode, image_url, ${AVAILABLE_SEATS_SQL} AS available_seats
+          `SELECT experiences.id, experiences.title, experiences.category, experiences.location,
+                  experiences.service_at, experiences.capacity, experiences.price_cents,
+                  experiences.offer_type, experiences.booking_mode, experiences.image_url,
+                  CASE WHEN provider_verifications.status = 'verified' THEN 1 ELSE 0 END AS verified,
+                  ${AVAILABLE_SEATS_SQL} AS available_seats
            FROM experiences
+           LEFT JOIN provider_verifications ON provider_verifications.user_id = experiences.provider_id
            WHERE ${AVAILABLE}
-             AND (? IS NULL OR category = ?)
-             AND (? IS NULL OR service_at >= ?)
-             AND (? IS NULL OR service_at < ?)
-           ORDER BY service_at, id`,
+             AND (? IS NULL OR experiences.category = ?)
+             AND (? IS NULL OR experiences.service_at >= ?)
+             AND (? IS NULL OR experiences.service_at < ?)
+           ORDER BY experiences.service_at, experiences.id`,
         )
           .bind(now, now, category, category, fromAt, fromAt, toAt, toAt)
           .all<ExperienceSummaryRow>();
@@ -181,12 +187,16 @@ export const experiences = new Hono<{ Bindings: Bindings }>()
       try {
         // Unpublished rows are drafts: they answer as if they did not exist.
         const row = await c.env.DB.prepare(
-          `SELECT id, title, description, category, vehicle, location, service_at,
-                  capacity, price_cents, offer_type, booking_mode, image_url,
+          `SELECT experiences.id, experiences.title, experiences.description,
+                  experiences.category, experiences.vehicle, experiences.location,
+                  experiences.service_at, experiences.capacity, experiences.price_cents,
+                  experiences.offer_type, experiences.booking_mode, experiences.image_url,
+                  CASE WHEN provider_verifications.status = 'verified' THEN 1 ELSE 0 END AS verified,
                   ${AVAILABLE_SEATS_SQL} AS available_seats,
                   ${AVAILABLE} AS available
            FROM experiences
-           WHERE id = ? AND published = 1`,
+           LEFT JOIN provider_verifications ON provider_verifications.user_id = experiences.provider_id
+           WHERE experiences.id = ? AND experiences.published = 1`,
         )
           .bind(now, now, id)
           .first<ExperienceDetailRow>();
