@@ -47,6 +47,12 @@ type ListingRow = {
 const LISTING_COLUMNS =
   "id, provider_id, title, description, category, vehicle, location, capacity, price_cents, service_at, booking_mode, published, withdrawn_at, image_url";
 
+// Requests still waiting or confirmed, not cancelled by the client (US-026).
+const ACTIVE_RESERVATION_SQL = `SELECT 1 FROM reservations
+  WHERE reservations.experience_id = experiences.id
+    AND reservations.status IN ('pending', 'confirmed')
+    AND reservations.cancelled_at IS NULL`;
+
 function listingStatus(row: ListingRow) {
   if (row.published === 0) return "draft" as const;
   return row.withdrawn_at === null ? ("published" as const) : ("withdrawn" as const);
@@ -276,12 +282,17 @@ export const provider = new Hono<AuthEnv>()
     if (past) return c.json({ error: "service_at_in_past" } as const, 400);
     try {
       const existing = await c.env.DB.prepare(
-        "SELECT provider_id, published, withdrawn_at, offer_type, price_cents FROM experiences WHERE id = ?",
+        `SELECT provider_id, published, withdrawn_at, offer_type, price_cents, booking_mode,
+                EXISTS (${ACTIVE_RESERVATION_SQL}) AS has_active_reservations
+         FROM experiences WHERE id = ?`,
       )
         .bind(id)
         .first<
-          Pick<ListingRow, "provider_id" | "published" | "withdrawn_at" | "price_cents"> &
-            Pick<OfferStateRow, "offer_type">
+          Pick<
+            ListingRow,
+            "provider_id" | "published" | "withdrawn_at" | "price_cents" | "booking_mode"
+          > &
+            Pick<OfferStateRow, "offer_type"> & { has_active_reservations: 0 | 1 }
         >();
       if (!existing) return c.json({ error: "not_found" } as const, 404);
       if (existing.provider_id !== userId) return c.json({ error: "forbidden" } as const, 403);
@@ -299,6 +310,17 @@ export const provider = new Hono<AuthEnv>()
         existing.offer_type !== "standard"
       ) {
         return c.json({ error: "offer_active" } as const, 409);
+      }
+
+      // Seats already requested or confirmed were counted under the current mode (US-028):
+      // switching it would put a booked private listing back in the catalog with free seats.
+      const bookingMode = changes.bookingMode ?? null;
+      if (
+        bookingMode !== null &&
+        bookingMode !== existing.booking_mode &&
+        existing.has_active_reservations === 1
+      ) {
+        return c.json({ error: "booking_mode_locked" } as const, 409);
       }
 
       // A published listing can be corrected (US-013), but the catalog and the detail
@@ -333,6 +355,7 @@ export const provider = new Hono<AuthEnv>()
              END
          WHERE id = ? AND provider_id = ? AND withdrawn_at IS NULL
            AND (? IS NULL OR offer_type = 'standard' OR price_cents = ?)
+           AND (? IS NULL OR booking_mode = ? OR NOT EXISTS (${ACTIVE_RESERVATION_SQL}))
          RETURNING ${LISTING_COLUMNS}`,
       )
         .bind(
@@ -344,7 +367,7 @@ export const provider = new Hono<AuthEnv>()
           changes.capacity ?? null,
           priceCents,
           serviceAt,
-          changes.bookingMode ?? null,
+          bookingMode,
           // null is a change too: it removes the photo, unlike a missing field.
           changes.imageUrl === undefined ? 0 : 1,
           changes.imageUrl ?? null,
@@ -355,6 +378,8 @@ export const provider = new Hono<AuthEnv>()
           userId,
           priceCents,
           priceCents,
+          bookingMode,
+          bookingMode,
         )
         .first<ListingRow>();
       if (!row) return c.json({ error: "listing_changed" } as const, 409);

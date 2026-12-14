@@ -199,3 +199,54 @@ it("enforces shared seat capacity in the database trigger", async () => {
       .run(),
   ).rejects.toThrow("reservations.seats_capacity");
 });
+
+function switchMode(id: number, bookingMode: "private" | "shared") {
+  return SELF.fetch(`${base}/provider/experiences/${id}`, {
+    method: "PATCH",
+    headers: { "content-type": "application/json", origin, cookie: provider },
+    body: JSON.stringify({ bookingMode }),
+  });
+}
+
+async function requestPrivate(experienceId: number) {
+  const response = await SELF.fetch(`${base}/reservations`, {
+    method: "POST",
+    headers: { "content-type": "application/json", origin, cookie: clientA },
+    body: JSON.stringify({ experienceId }),
+  });
+  expect(response.status).toBe(201);
+  return ((await response.json()) as { id: number }).id;
+}
+
+it("answers 409 booking_mode_locked when switching the mode of a listing with a confirmed reservation", async () => {
+  const id = await createAndPublish({ bookingMode: "private", capacity: 3 });
+  const reservationId = await requestPrivate(id);
+  expect((await decide(reservationId, "confirmed")).status).toBe(200);
+
+  const switched = await switchMode(id, "shared");
+  expect(switched.status).toBe(409);
+  expect(await switched.json()).toEqual({ error: "booking_mode_locked" });
+  const row = await env.DB.prepare("SELECT booking_mode FROM experiences WHERE id = ?")
+    .bind(id)
+    .first<{ booking_mode: string }>();
+  expect(row?.booking_mode).toBe("private");
+
+  // Sending the current mode is not a change.
+  expect((await switchMode(id, "private")).status).toBe(200);
+});
+
+it("allows switching the mode again once the only request has been cancelled", async () => {
+  const id = await createAndPublish({ bookingMode: "private", capacity: 3 });
+  const reservationId = await requestPrivate(id);
+  expect((await switchMode(id, "shared")).status).toBe(409);
+
+  const cancelled = await SELF.fetch(`${base}/reservations/${reservationId}/cancel`, {
+    method: "PATCH",
+    headers: { origin, cookie: clientA },
+  });
+  expect(cancelled.status).toBe(200);
+
+  const switched = await switchMode(id, "shared");
+  expect(switched.status).toBe(200);
+  expect(await switched.json()).toEqual(expect.objectContaining({ bookingMode: "shared" }));
+});

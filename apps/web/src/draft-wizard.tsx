@@ -261,6 +261,9 @@ const withdrawn: Problem = {
 const endOfferFirst =
   "Termina antes la oferta especial de este anuncio, en «Lanzar una oferta», para cambiar el precio.";
 
+const bookingModeLocked =
+  "Deja la modalidad como estaba: este anuncio ya tiene reservas pendientes o confirmadas.";
+
 const listingChanged: Problem = {
   title: "El anuncio ha cambiado mientras guardabas",
   body: "No hemos guardado el cambio. Vuelve al resumen para ver sus datos actuales.",
@@ -336,6 +339,7 @@ export function DraftStep({
         const { error: code } = await res.json();
         if (code === "already_withdrawn") return setProblem(withdrawn);
         if (code === "offer_active") return setError(endOfferFirst);
+        if (code === "booking_mode_locked") return setError(bookingModeLocked);
         if (code === "listing_changed") return setProblem(listingChanged);
       }
       setProblem(saveFailed);
