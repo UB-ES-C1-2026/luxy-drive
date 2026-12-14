@@ -1,11 +1,7 @@
 import { client } from "./api";
-import {
-  isReservationSummary,
-  type ReservationStatus,
-  type ReservationSummary,
-} from "./reservation";
+import { isReservationSummary, type ReservationSummary } from "./reservation";
 
-export type Decision = Exclude<ReservationStatus, "pending">;
+export type Decision = "confirmed" | "rejected";
 type ProviderReservation = ReservationSummary & { clientName: string };
 
 function isProviderReservation(value: unknown): value is ProviderReservation {

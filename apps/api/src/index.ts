@@ -2,11 +2,13 @@ import { Hono } from "hono";
 import type { Bindings } from "./env";
 import { auth } from "./routes/auth";
 import { experiences } from "./routes/experiences";
+import { favorites } from "./routes/favorites";
 import { notifications } from "./routes/notifications";
 import { offers } from "./routes/offers";
 import { provider } from "./routes/provider";
 import { providerReservations } from "./routes/provider-reservations";
 import { experienceReports } from "./routes/reports";
+import { reservationMessages } from "./routes/reservation-messages";
 import { reservations } from "./routes/reservations";
 import { reviews } from "./routes/reviews";
 
@@ -16,10 +18,13 @@ const routes = app
   .route("/auth", auth)
   .route("/experiences", experiences)
   .route("/experiences", experienceReports)
+  .route("/favorites", favorites)
   .route("/offers", offers)
   // Before "/provider": once a route answers, the provider middleware does not run again.
   .route("/provider/reservations", providerReservations)
   .route("/provider", provider)
+  // Before "/reservations": both client and provider can access reservation messages.
+  .route("/reservations", reservationMessages)
   .route("/reservations", reservations)
   .route("/notifications", notifications)
   .route("/reviews", reviews)
