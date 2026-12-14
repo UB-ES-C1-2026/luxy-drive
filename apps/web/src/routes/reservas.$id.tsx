@@ -294,7 +294,12 @@ function ReservationConversation() {
             </Text>
           )}
         </div>
-        {meta && <StatusPill tone={meta.status}>{reservationStatusLabel[meta.status]}</StatusPill>}
+        {meta && (
+          // Una reserva anulada usa el mismo indicador que una rechazada.
+          <StatusPill tone={meta.status === "cancelled" ? "rejected" : meta.status}>
+            {reservationStatusLabel[meta.status]}
+          </StatusPill>
+        )}
       </div>
 
       {sendError && (
