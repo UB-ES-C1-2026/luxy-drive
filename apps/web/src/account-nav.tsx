@@ -9,6 +9,7 @@ import {
 } from "@luxydrive/ui";
 import { createLink, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
+import { clearFavorites } from "./favorites";
 import { refreshUnreadCount, setUnreadCount, useUnreadCount } from "./notifications";
 import { logout, useSessionUser } from "./session";
 
@@ -59,6 +60,7 @@ export function AccountNav() {
   const signOut = async () => {
     try {
       await logout();
+      clearFavorites();
       await navigate({ to: "/experiencias" });
     } catch {
       // Sin conexión la sesión sigue abierta; "Mi cuenta" permite reintentarlo con aviso.

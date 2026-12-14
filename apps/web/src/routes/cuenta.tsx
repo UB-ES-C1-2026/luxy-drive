@@ -14,6 +14,8 @@ import {
 import { createFileRoute, createLink, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 import { AccountNav } from "../account-nav";
+import { clearFavorites } from "../favorites";
+import { MyFavorites } from "../my-favorites";
 import { MyNotifications } from "../my-notifications";
 import { MyReservations } from "../my-reservations";
 import { ReceivedInvitations } from "../received-invitations";
@@ -47,6 +49,7 @@ function Account() {
     setLeaving(true);
     try {
       await logout();
+      clearFavorites();
       await navigate({ to: "/experiencias" });
     } catch {
       setFailed(true);
@@ -85,6 +88,8 @@ function Account() {
         <>
           <MyNotifications key={`avisos-${user.id}`} />
           <MyReservations key={`reservations-${user.id}`} />
+          <Divider />
+          <MyFavorites key={`favorites-${user.id}`} />
           <Divider />
           <ReceivedInvitations key={`invitations-${user.id}`} />
         </>
