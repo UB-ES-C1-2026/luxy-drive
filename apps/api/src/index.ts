@@ -4,6 +4,7 @@ import { adminProviderVerifications } from "./routes/admin-verifications";
 import { auth } from "./routes/auth";
 import { experiences } from "./routes/experiences";
 import { favorites } from "./routes/favorites";
+import { invitations, reservationInvitations } from "./routes/invitations";
 import { notifications } from "./routes/notifications";
 import { offers } from "./routes/offers";
 import { provider } from "./routes/provider";
@@ -21,13 +22,15 @@ const routes = app
   .route("/auth", auth)
   .route("/experiences", experiences)
   .route("/favorites", favorites)
+  .route("/invitations", invitations)
   .route("/offers", offers)
   .route("/providers", providers)
   // Before "/provider": once a route answers, the provider middleware does not run again.
   .route("/provider/reservations", providerReservations)
   .route("/provider/verification", providerVerification)
   .route("/provider", provider)
-  // Before "/reservations": both client and provider can access reservation messages.
+  // Before "/reservations": invitation, group and message routes handle their own guards.
+  .route("/reservations", reservationInvitations)
   .route("/reservations", reservationMessages)
   .route("/reservations", reservations)
   .route("/notifications", notifications)

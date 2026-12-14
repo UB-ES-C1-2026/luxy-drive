@@ -2,6 +2,7 @@ import {
   Button,
   CircleCheck,
   Dialog,
+  Divider,
   EmptyState,
   formatPriceCents,
   Heading,
@@ -24,6 +25,7 @@ import {
   type ReservationSummary,
   reservationStatusLabel,
 } from "./reservation";
+import { ReservationGroup } from "./reservation-group";
 import { prefetchReservationThreads } from "./reservation-messages";
 import { ReviewReservation } from "./review-reservation";
 import { setSessionUser, useSessionUser } from "./session";
@@ -182,11 +184,12 @@ export function MyReservations() {
           <EmptyState title="Aún no tienes reservas" />
         ) : (
           <ul aria-label="Mis reservas" className="flex flex-col gap-5">
-            {state.reservations.map((request) => {
+            {state.reservations.map((request, index) => {
               const cancellable = canCancelReservation(request);
               const windowClosed = isCancellationWindowClosed(request);
               return (
-                <li key={request.id} className="flex min-w-0 flex-col gap-2">
+                <li key={request.id} className="flex min-w-0 flex-col gap-3">
+                  {index > 0 && <Divider tone="soft" />}
                   <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
                     <div className="flex min-w-0 max-w-full flex-col gap-1">
                       <Heading as="h3" variant="title-md" className="break-words">
@@ -249,6 +252,9 @@ export function MyReservations() {
                       El plazo de cancelación ha vencido. Las reservas confirmadas solo se pueden
                       anular hasta 24 horas antes del servicio.
                     </Text>
+                  )}
+                  {(request.status === "pending" || request.status === "confirmed") && (
+                    <ReservationGroup reservationId={request.id} />
                   )}
                 </li>
               );

@@ -18,6 +18,7 @@ import { clearFavorites } from "../favorites";
 import { MyFavorites } from "../my-favorites";
 import { MyNotifications } from "../my-notifications";
 import { MyReservations } from "../my-reservations";
+import { ReceivedInvitations } from "../received-invitations";
 import { loadSession, logout, useSessionUser } from "../session";
 
 export const Route = createFileRoute("/cuenta")({
@@ -95,6 +96,8 @@ function Account() {
           <MyReservations key={`reservations-${user.id}`} />
           <Divider />
           <MyFavorites key={`favorites-${user.id}`} />
+          <Divider />
+          <ReceivedInvitations key={`invitations-${user.id}`} />
         </>
       )}
     </AccountPage>
