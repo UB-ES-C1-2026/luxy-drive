@@ -22,6 +22,22 @@ export function OfferBadge({ icon, className, children, ...props }: OfferBadgePr
   );
 }
 
+/** Pastilla de estado sobre fondo blanco, por ejemplo "Pagada" en una reserva. */
+export function StatusBadge({ icon, className, children, ...props }: OfferBadgeProps) {
+  return (
+    <span
+      className={cx(
+        "inline-flex items-center gap-1 rounded-full border border-hairline bg-surface-soft px-2.5 py-1 text-badge text-ink [&_svg]:size-3",
+        className,
+      )}
+      {...props}
+    >
+      {icon}
+      {children}
+    </span>
+  );
+}
+
 /** Etiqueta "NUEVO" para pestañas de categoría. */
 export function NewTag({
   className,

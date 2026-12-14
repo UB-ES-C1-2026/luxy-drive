@@ -278,6 +278,43 @@ y se combina con `category` y `location`. Desde el frontend:
 Una experiencia sin publicar responde como inexistente para no revelar borradores.
 "Disponible" sigue la definición del modelo, con `now` calculado una vez por petición.
 
+### Valoraciones (US-022.b)
+
+`POST /api/reviews` con `{ "reservationId": 12, "rating": 5, "comment": "Una tarde perfecta." }`
+valora una reserva del cliente de la sesión. Solo se puede valorar una reserva `confirmed`
+cuyo servicio ya ha pasado, y una sola vez. `rating` es un entero de 1 a 5 y `comment`, un
+texto de 1 a 500 caracteres (sin contar los espacios de los extremos). Responde `201` con
+`{ id, reservationId, experienceId, rating, comment, createdAt }`. Desde el frontend:
+`client.api.reviews.$post({ json: { reservationId, rating, comment } })`.
+
+| Caso | Status | Cuerpo |
+| --- | --- | --- |
+| Sin sesión | `401` | `{ "error": "unauthorized" }` |
+| Sesión de proveedor, u `Origin` distinto | `403` | `{ "error": "forbidden" }` / `{ "error": "invalid_origin" }` |
+| Reserva de otro cliente | `403` | `{ "error": "forbidden" }` |
+| Campo no válido | `400` | `invalid_reservation_id`, `invalid_rating` o `invalid_comment` |
+| La reserva no existe | `404` | `{ "error": "not_found" }` |
+| Ya está valorada | `409` | `{ "error": "already_reviewed" }` |
+| No está `confirmed` (pendiente, rechazada…) | `409` | `{ "error": "invalid_reservation_status" }` |
+| El servicio aún no ha pasado | `409` | `{ "error": "service_not_finished" }` |
+
+`GET /api/experiences/:id/reviews` es público y devuelve las valoraciones de una experiencia
+publicada, de la más reciente a la más antigua. Responde aunque la experiencia ya no esté
+disponible, porque solo se valora cuando el servicio ha pasado. Nunca dice quién la escribió.
+
+```json
+{
+  "average": 4.5,
+  "count": 2,
+  "reviews": [{ "id": 3, "rating": 4, "comment": "Muy recomendable.", "createdAt": "2026-12-13T14:00:00.000Z" }]
+}
+```
+
+`average` va redondeada a un decimal y es `null` si no hay valoraciones. Un borrador o una
+experiencia que no existe responde `404 not_found`. `GET /api/reservations` y
+`GET /api/provider/reservations` incluyen `review` (`{ rating, comment, createdAt }`), que es
+`null` mientras la reserva no está valorada. Las valoraciones se guardan en la tabla `reviews`.
+
 ### API de ofertas (JS-001.b)
 
 `GET /api/offers` devuelve `200` con las experiencias que tienen una oferta flash
@@ -549,6 +586,32 @@ responde `409 no_active_offer`.
 En la base de datos se reutilizan las columnas de JS-001: `offer_type`, `price_cents`
 (precio rebajado), `original_price_cents` (precio normal) y `offer_expires_at`.
 
+### Fotografía de un anuncio (US-015.b)
+
+Un anuncio puede tener una fotografía propia. `POST /api/provider/experiences` y
+`PATCH /api/provider/experiences/:id` aceptan `imageUrl`, con las mismas reglas en borrador
+y en publicado. Solo se guardan dos formas de dirección, porque el front la pone en
+`<img src>`:
+
+- `https://` con dominio y sin usuario ni contraseña: `https://images.example.com/velero.jpg`.
+- Un archivo propio de `apps/web/public/images/`: `/images/yacht.jpg`.
+
+En el `PATCH`, `imageUrl: null` quita la foto propia. Si un cambio no incluye `imageUrl`,
+la foto no cambia.
+
+`GET /api/experiences`, `GET /api/offers`, `GET /api/experiences/:id` y las rutas
+`/api/provider/experiences` devuelven `imageUrl`, que es `null` si el anuncio no tiene foto
+propia. Con `null`, o si la imagen no carga, el front muestra la imagen por defecto de su
+categoría (US-015.a).
+
+| Caso | Status | Cuerpo |
+| --- | --- | --- |
+| Dirección no segura: `http://`, `javascript:`, `data:`, `//host`, otra carpeta, `..`, vacía, con espacios o de más de 2048 caracteres | `400` | `{ "error": "invalid_image_url" }` (no cambia) |
+| Anuncio de otro proveedor | `403` | `{ "error": "forbidden" }` (no cambia) |
+
+En la base de datos, `image_url` (migración `experience_image_url`) admite `NULL`. Desde el
+frontend: `client.api.provider.experiences[":id"].$patch({ param: { id }, json: { imageUrl } })`.
+
 ## Despliegue y credenciales
 
 Los despliegues los hace siempre GitHub Actions; nadie necesita acceso a Cloudflare para desarrollar.
@@ -780,6 +843,60 @@ solicitudes de otros clientes ni el email del cliente.
 | Sin sesión | `401` | `{ "error": "unauthorized" }` |
 | Sesión de proveedor | `403` | `{ "error": "forbidden" }` |
 
+### Avisos de cambio en una reserva (US-024.b)
+
+Cuando el proveedor confirma o rechaza una solicitud (US-020.b), el cliente recibe un aviso en
+su cuenta. Lo reciben también los clientes cuyas solicitudes se rechazan al confirmar otra.
+Los avisos están activados por defecto y el cliente puede desactivarlos. Mientras están
+desactivados no se genera ningún aviso. Rutas del cliente de la sesión:
+
+- `GET /api/notifications` devuelve sus avisos, del más reciente al más antiguo:
+
+  ```json
+  {
+    "unreadCount": 1,
+    "preferences": { "reservationChanges": true },
+    "notifications": [
+      {
+        "id": 4,
+        "reservationId": 12,
+        "experienceId": 7,
+        "experienceTitle": "Velero en Palma",
+        "status": "confirmed",
+        "createdAt": "2026-12-13T14:05:00.000Z",
+        "read": false
+      }
+    ]
+  }
+  ```
+
+  `createdAt` es cuándo cambió la reserva, en UTC; el front lo muestra en hora de Madrid.
+- `PATCH /api/notifications/:id/read` marca un aviso como leído y devuelve el aviso con el
+  `unreadCount` actualizado.
+- `PATCH /api/notifications/read-all` los marca todos como leídos: `{ "updated": 2, "unreadCount": 0 }`.
+- `PATCH /api/notifications/preferences` con `{ "reservationChanges": false }` desactiva
+  los avisos, y con `true` los vuelve a activar.
+
+Desde el frontend: `client.api.notifications.$get()`,
+`client.api.notifications[":id"].read.$patch({ param: { id } })`,
+`client.api.notifications["read-all"].$patch()` y
+`client.api.notifications.preferences.$patch({ json: { reservationChanges } })`.
+
+| Caso | Status | Cuerpo |
+| --- | --- | --- |
+| Sin sesión | `401` | `{ "error": "unauthorized" }` |
+| Sesión de proveedor, u `Origin` distinto | `403` | `{ "error": "forbidden" }` / `{ "error": "invalid_origin" }` |
+| Aviso de otro cliente (no cambia) | `403` | `{ "error": "forbidden" }` |
+| El aviso no existe | `404` | `{ "error": "not_found" }` |
+| `id` no es un entero positivo | `400` | `{ "error": "invalid_id" }` |
+| `reservationChanges` no es un booleano | `400` | `{ "error": "invalid_preferences" }` |
+
+En la base de datos van en `notifications`, con un aviso por reserva y estado, y en
+`notification_preferences`, donde no tener fila significa que los avisos están activados.
+Para avisar de otros cambios, como anular una reserva (US-026), se usa
+`notifyReservationChanges` (`apps/api/src/routes/notifications.ts`) en el mismo `DB.batch`
+que el cambio.
+
 ### Resolver solicitudes de reserva (US-020.b)
 
 Rutas de proveedor, con las reglas de SP-003 (#93):
@@ -806,3 +923,43 @@ Desde el frontend: `client.api.provider.reservations.$get()` y
 | Confirmar cuando la experiencia ya no está disponible | `409` | `{ "error": "not_available" }` |
 
 Rechazar una solicitud pendiente siempre está permitido.
+
+### Pagar una reserva confirmada (US-021.b)
+
+Pago **simulado** (sandbox): no hay pasarela ni cobros reales. `POST /api/reservations/:id/pay`
+con `{ "method": "test_card", "amount": 900 }` paga una reserva `confirmed` del cliente de la
+sesión. `method` es `test_card` o `test_transfer`, y `amount` debe ser exactamente el precio
+de la reserva (el que el cliente ha confirmado). Desde el frontend:
+`client.api.reservations[":id"].pay.$post({ param: { id }, json: { method, amount } })`.
+Responde `201` con la reserva, igual que en US-019.b, con su comprobante en `payment`:
+
+```json
+{
+  "id": 12,
+  "status": "confirmed",
+  "price": 900,
+  "payment": {
+    "reference": "LD-7KQ2M9XH4P",
+    "method": "test_card",
+    "paidAt": "2026-12-13T14:05:00.000Z"
+  }
+}
+```
+
+`paidAt` va en UTC; el front lo muestra en hora de Madrid. `GET /api/reservations` y
+`GET /api/provider/reservations` también devuelven `payment`, que es `null` mientras la
+reserva no está pagada. El pago se guarda en la tabla `reservation_payments`, con un único
+pago por reserva garantizado por la base de datos.
+
+| Caso | Status | Cuerpo |
+| --- | --- | --- |
+| Sin sesión | `401` | `{ "error": "unauthorized" }` |
+| Sesión de proveedor, u `Origin` distinto | `403` | `{ "error": "forbidden" }` / `{ "error": "invalid_origin" }` |
+| Reserva de otro cliente (no cambia nada) | `403` | `{ "error": "forbidden" }` |
+| `id` no es un entero positivo | `400` | `{ "error": "invalid_id" }` |
+| `method` distinto de `test_card` o `test_transfer` | `400` | `{ "error": "invalid_payment_method" }` |
+| `amount` no es un importe válido | `400` | `{ "error": "invalid_amount" }` |
+| `amount` distinto del precio de la reserva | `400` | `{ "error": "amount_mismatch" }` |
+| La reserva no existe | `404` | `{ "error": "not_found" }` |
+| Ya está pagada | `409` | `{ "error": "already_paid" }` |
+| No está `confirmed` (pendiente, rechazada…) | `409` | `{ "error": "invalid_reservation_status" }` |

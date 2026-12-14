@@ -12,6 +12,7 @@ type OfferRow = {
   original_price_cents: number;
   offer_type: "empty_leg" | "last_minute";
   offer_expires_at: number;
+  image_url: string | null;
 };
 
 export const offers = new Hono<{ Bindings: Bindings }>().get("/", async (c) => {
@@ -20,7 +21,7 @@ export const offers = new Hono<{ Bindings: Bindings }>().get("/", async (c) => {
     // Without an original price above the current one there is no discount to show.
     const { results } = await c.env.DB.prepare(
       `SELECT id, title, category, location, service_at, price_cents,
-              original_price_cents, offer_type, offer_expires_at
+              original_price_cents, offer_type, offer_expires_at, image_url
        FROM experiences
        WHERE ${AVAILABLE}
          AND offer_type IN ('last_minute', 'empty_leg')
@@ -43,6 +44,7 @@ export const offers = new Hono<{ Bindings: Bindings }>().get("/", async (c) => {
         priceUnit: "experiencia completa" as const,
         offerType: row.offer_type,
         offerExpiresAt: new Date(row.offer_expires_at * 1000).toISOString(),
+        imageUrl: row.image_url,
       })),
       200,
     );
