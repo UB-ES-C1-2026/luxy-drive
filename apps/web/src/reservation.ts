@@ -2,6 +2,7 @@ export const reservationStatusLabel = {
   pending: "Pendiente",
   confirmed: "Confirmada",
   rejected: "Rechazada",
+  cancelled: "Anulada",
 };
 
 export type ReservationStatus = keyof typeof reservationStatusLabel;
@@ -73,7 +74,10 @@ export function isReservationSummary(value: unknown): value is ReservationSummar
     typeof value.serviceAt === "string" &&
     Number.isFinite(Date.parse(value.serviceAt)) &&
     "status" in value &&
-    (value.status === "pending" || value.status === "confirmed" || value.status === "rejected") &&
+    (value.status === "pending" ||
+      value.status === "confirmed" ||
+      value.status === "rejected" ||
+      value.status === "cancelled") &&
     "price" in value &&
     typeof value.price === "number" &&
     Number.isFinite(value.price) &&
@@ -81,6 +85,29 @@ export function isReservationSummary(value: unknown): value is ReservationSummar
     isPayment(value.payment) &&
     "review" in value &&
     isReview(value.review)
+  );
+}
+
+const CANCELLATION_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+export function canCancelReservation(
+  reservation: Pick<ReservationSummary, "status" | "serviceAt">,
+  nowMs = Date.now(),
+) {
+  if (reservation.status === "pending") return true;
+  if (reservation.status === "confirmed") {
+    return Date.parse(reservation.serviceAt) - nowMs >= CANCELLATION_WINDOW_MS;
+  }
+  return false;
+}
+
+export function isCancellationWindowClosed(
+  reservation: Pick<ReservationSummary, "status" | "serviceAt">,
+  nowMs = Date.now(),
+) {
+  return (
+    reservation.status === "confirmed" &&
+    Date.parse(reservation.serviceAt) - nowMs < CANCELLATION_WINDOW_MS
   );
 }
 

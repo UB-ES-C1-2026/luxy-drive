@@ -23,12 +23,13 @@ import { createFileRoute, createLink, Link, useRouter } from "@tanstack/react-ro
 import type { ReactNode } from "react";
 import { AccountNav } from "../account-nav";
 import { client } from "../api";
+import { ensureFavoritesLoaded, useFavorites } from "../favorites";
 import { listingImage } from "../listing-image";
 import { seatsLeftLabel } from "../shared-seats";
 
 export const Route = createFileRoute("/ofertas")({
   loader: async () => {
-    const res = await client.api.offers.$get();
+    const [res] = await Promise.all([client.api.offers.$get(), ensureFavoritesLoaded()]);
     if (!res.ok) throw new Error("offers_unavailable");
     return res.json();
   },
@@ -69,6 +70,7 @@ const expiryDate = new Intl.DateTimeFormat("es-ES", {
 });
 
 function Offers() {
+  const { canFavorite, isSaved, toggleFavorite, error: favoriteError } = useFavorites();
   // La API ya excluye las caducadas; esto cubre las que caducan con la página abierta.
   const offers = Route.useLoaderData().filter(
     (offer) => new Date(offer.offerExpiresAt).getTime() > Date.now(),
@@ -95,6 +97,11 @@ function Offers() {
 
   return (
     <OffersPage subtitle={count === 1 ? "1 oferta activa" : `${count} ofertas activas`}>
+      {favoriteError && (
+        <Notice tone="error" title="No se ha podido actualizar tus favoritos">
+          {favoriteError}
+        </Notice>
+      )}
       <ListingGrid>
         {offers.map((offer) => {
           const isShared = offer.bookingMode === "shared";
@@ -124,6 +131,10 @@ function Offers() {
                 originalPrice={isShared ? undefined : offer.originalPrice}
                 priceUnit={isShared ? "por plaza" : offer.priceUnit}
                 showCents={isShared}
+                saved={canFavorite ? isSaved(offer.id) : undefined}
+                onSavedChange={
+                  canFavorite ? () => void toggleFavorite(offer.id, "/ofertas") : undefined
+                }
               />
             </li>
           );

@@ -4,7 +4,7 @@ import { z } from "zod";
 import { AVAILABLE, AVAILABLE_SEATS_SQL, seatPriceCents } from "../availability";
 import type { Bindings } from "../env";
 
-type ExperienceSummaryRow = {
+export type ExperienceSummaryRow = {
   id: number;
   title: string;
   category: "jet" | "yacht" | "camper";
@@ -72,7 +72,7 @@ const detailParams = z.object({
     .transform(Number),
 });
 
-function toSummary(row: ExperienceSummaryRow) {
+export function toSummary(row: ExperienceSummaryRow) {
   return {
     id: row.id,
     title: row.title,
@@ -128,6 +128,43 @@ export const experiences = new Hono<{ Bindings: Bindings }>()
           : results;
 
         return c.json(matches.map(toSummary), 200);
+      } catch {
+        return c.json({ error: "internal_error" } as const, 500);
+      }
+    },
+  )
+  .get(
+    "/:id/suggestions",
+    zValidator("param", detailParams, (result, c) => {
+      if (!result.success) return c.json({ error: "invalid_id" } as const, 400);
+    }),
+    async (c) => {
+      const { id } = c.req.valid("param");
+      const now = Math.floor(Date.now() / 1000);
+      try {
+        const current = await c.env.DB.prepare(
+          "SELECT category, service_at FROM experiences WHERE id = ? AND published = 1",
+        )
+          .bind(id)
+          .first<{ category: ExperienceSummaryRow["category"]; service_at: number }>();
+
+        if (!current) return c.json({ error: "not_found" } as const, 404);
+
+        const { results } = await c.env.DB.prepare(
+          `SELECT id, title, category, location, service_at, price_cents, offer_type
+           FROM experiences
+           WHERE ${AVAILABLE}
+             AND id <> ?
+           ORDER BY CASE WHEN category = ? THEN 0 ELSE 1 END,
+                    ABS(service_at - ?),
+                    service_at,
+                    id
+           LIMIT 3`,
+        )
+          .bind(now, now, id, current.category, current.service_at)
+          .all<ExperienceSummaryRow>();
+
+        return c.json(results.map(toSummary), 200);
       } catch {
         return c.json({ error: "internal_error" } as const, 500);
       }
