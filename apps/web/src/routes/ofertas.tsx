@@ -22,6 +22,7 @@ import { createFileRoute, createLink, Link, useRouter } from "@tanstack/react-ro
 import type { ReactNode } from "react";
 import { AccountNav } from "../account-nav";
 import { client } from "../api";
+import { listingImage } from "../listing-image";
 
 export const Route = createFileRoute("/ofertas")({
   loader: async () => {
@@ -97,7 +98,7 @@ function Offers() {
           <li key={offer.id}>
             <ListingCard
               category={offer.category}
-              image={{ src: `/images/${offer.category}.jpg`, alt: categoryLabel[offer.category] }}
+              image={listingImage(offer)}
               badge={offerBadge[offer.offerType]}
               title={offer.title}
               href={`/experiencias/${offer.id}`}

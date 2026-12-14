@@ -13,6 +13,7 @@ type OfferRow = {
   offer_type: "empty_leg" | "last_minute";
   offer_expires_at: number;
   verified: 0 | 1;
+  image_url: string | null;
 };
 
 export const offers = new Hono<{ Bindings: Bindings }>().get("/", async (c) => {
@@ -23,7 +24,8 @@ export const offers = new Hono<{ Bindings: Bindings }>().get("/", async (c) => {
       `SELECT experiences.id, experiences.title, experiences.category, experiences.location,
               experiences.service_at, experiences.price_cents, experiences.original_price_cents,
               experiences.offer_type, experiences.offer_expires_at,
-              CASE WHEN provider_verifications.status = 'verified' THEN 1 ELSE 0 END AS verified
+              CASE WHEN provider_verifications.status = 'verified' THEN 1 ELSE 0 END AS verified,
+              experiences.image_url
        FROM experiences
        LEFT JOIN provider_verifications ON provider_verifications.user_id = experiences.provider_id
        WHERE ${AVAILABLE}
@@ -48,6 +50,7 @@ export const offers = new Hono<{ Bindings: Bindings }>().get("/", async (c) => {
         offerType: row.offer_type,
         offerExpiresAt: new Date(row.offer_expires_at * 1000).toISOString(),
         verified: row.verified === 1,
+        imageUrl: row.image_url,
       })),
       200,
     );

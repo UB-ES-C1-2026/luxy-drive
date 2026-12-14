@@ -61,6 +61,7 @@ it("returns the detail of an available experience", async () => {
     priceUnit: "experiencia completa",
     offerType: "last_minute",
     verified: false,
+    imageUrl: null,
     description: "Fictitious sailing day",
     vehicle: "Demo yacht",
     capacity: 8,

@@ -127,7 +127,7 @@ function DraftSummary({ draft, saved }: { draft: Draft; saved: boolean }) {
   const [problem, setProblem] = useState<PublishProblem | null>(null);
   const [publishing, setPublishing] = useState(false);
   const [justPublished, setJustPublished] = useState(false);
-  const pending = steps.findIndex((step) => !step.read(draft).trim());
+  const pending = steps.findIndex((step) => !step.optional && !step.read(draft).trim());
   const isDraft = draft.status === "draft";
   const isWithdrawn = draft.status === "withdrawn";
 
@@ -242,7 +242,7 @@ function DraftSummary({ draft, saved }: { draft: Draft; saved: boolean }) {
                 </dt>
                 <dd className="flex flex-col gap-1 break-words whitespace-pre-line">
                   <Text as="span" tone={shown ? "ink" : "muted"}>
-                    {shown || "Sin rellenar"}
+                    {shown || step.emptyLabel || "Sin rellenar"}
                   </Text>
                   {missing && (
                     <Text as="span" variant="body-sm" tone="error">

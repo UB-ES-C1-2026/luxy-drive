@@ -64,6 +64,7 @@ it("lists available experiences with the catalog contract", async () => {
       priceUnit: "experiencia completa",
       offerType: "empty_leg",
       verified: false,
+      imageUrl: null,
     },
   ]);
 });

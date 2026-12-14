@@ -13,6 +13,7 @@ type ExperienceSummaryRow = {
   price_cents: number;
   offer_type: "standard" | "empty_leg" | "last_minute";
   verified: 0 | 1;
+  image_url: string | null;
 };
 
 type ExperienceDetailRow = ExperienceSummaryRow & {
@@ -82,6 +83,7 @@ function toSummary(row: ExperienceSummaryRow) {
     priceUnit: "experiencia completa" as const,
     offerType: row.offer_type,
     verified: row.verified === 1,
+    imageUrl: row.image_url,
   };
 }
 
@@ -108,7 +110,8 @@ export const experiences = new Hono<{ Bindings: Bindings }>()
         const { results } = await c.env.DB.prepare(
           `SELECT experiences.id, experiences.title, experiences.category, experiences.location,
                   experiences.service_at, experiences.price_cents, experiences.offer_type,
-                  CASE WHEN provider_verifications.status = 'verified' THEN 1 ELSE 0 END AS verified
+                  CASE WHEN provider_verifications.status = 'verified' THEN 1 ELSE 0 END AS verified,
+                  experiences.image_url
            FROM experiences
            LEFT JOIN provider_verifications ON provider_verifications.user_id = experiences.provider_id
            WHERE ${AVAILABLE}
@@ -146,6 +149,7 @@ export const experiences = new Hono<{ Bindings: Bindings }>()
                   experiences.service_at, experiences.capacity, experiences.price_cents,
                   experiences.offer_type,
                   CASE WHEN provider_verifications.status = 'verified' THEN 1 ELSE 0 END AS verified,
+                  experiences.image_url,
                   ${AVAILABLE} AS available
            FROM experiences
            LEFT JOIN provider_verifications ON provider_verifications.user_id = experiences.provider_id
@@ -163,6 +167,52 @@ export const experiences = new Hono<{ Bindings: Bindings }>()
             description: row.description,
             vehicle: row.vehicle,
             capacity: row.capacity,
+          },
+          200,
+        );
+      } catch {
+        return c.json({ error: "internal_error" } as const, 500);
+      }
+    },
+  )
+  // US-022.b: public reviews of a published experience, newest first. Reviews only exist
+  // once the service has passed, so this answers also when it is no longer available.
+  .get(
+    "/:id/reviews",
+    zValidator("param", detailParams, (result, c) => {
+      if (!result.success) return c.json({ error: "invalid_id" } as const, 400);
+    }),
+    async (c) => {
+      const { id } = c.req.valid("param");
+      try {
+        const listing = await c.env.DB.prepare(
+          "SELECT 1 FROM experiences WHERE id = ? AND published = 1",
+        )
+          .bind(id)
+          .first();
+        if (!listing) return c.json({ error: "not_found" } as const, 404);
+
+        // Only what the detail shows: never who wrote it or their reservation.
+        const { results } = await c.env.DB.prepare(
+          `SELECT id, rating, comment, created_at FROM reviews
+           WHERE experience_id = ?
+           ORDER BY created_at DESC, id DESC`,
+        )
+          .bind(id)
+          .all<{ id: number; rating: number; comment: string; created_at: number }>();
+
+        const total = results.reduce((sum, row) => sum + row.rating, 0);
+        return c.json(
+          {
+            // One decimal, as shown next to the stars; null without reviews.
+            average: results.length === 0 ? null : Math.round((total / results.length) * 10) / 10,
+            count: results.length,
+            reviews: results.map((row) => ({
+              id: row.id,
+              rating: row.rating,
+              comment: row.comment,
+              createdAt: new Date(row.created_at * 1000).toISOString(),
+            })),
           },
           200,
         );

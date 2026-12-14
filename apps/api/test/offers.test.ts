@@ -68,6 +68,7 @@ it("lists an active offer with original and discounted price", async () => {
       offerType: "last_minute",
       offerExpiresAt: new Date((now + 3600) * 1000).toISOString(),
       verified: false,
+      imageUrl: null,
     },
   ]);
 });

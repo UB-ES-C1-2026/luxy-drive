@@ -22,3 +22,19 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm build
       - run: pnpm test
+
+  # TR-013: una migración ya aplicada no se edita (D1 las registra solo por nombre).
+  migrations:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Test migration check
+        run: node --test scripts/check-migrations.test.mjs
+      - name: Migraciones ya aplicadas sin cambios
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/check-migrations.mjs
