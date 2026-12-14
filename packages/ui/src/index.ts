@@ -51,6 +51,7 @@ export {
   type ListingCardProps,
   type ListingCategory,
   ListingGrid,
+  type ListingImage,
   ListingPhoto,
   type ListingPhotoProps,
 } from "./listing-card";

@@ -30,6 +30,7 @@ import { createFileRoute, createLink, Link, useRouter } from "@tanstack/react-ro
 import type { ReactNode } from "react";
 import { AccountNav } from "../account-nav";
 import { client } from "../api";
+import { listingImage } from "../listing-image";
 import { splitPrice } from "../price";
 import { RequestReservation } from "../request-reservation";
 
@@ -148,10 +149,7 @@ function ExperienceDetail() {
         <ListingPhoto
           category={experience.category}
           aspect="landscape"
-          image={{
-            src: `/images/${experience.category}.jpg`,
-            alt: categoryLabel[experience.category],
-          }}
+          image={listingImage(experience)}
           className="md:col-start-1 md:row-start-2"
         >
           {offerBadge[experience.offerType] && (

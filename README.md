@@ -516,6 +516,32 @@ responde `409 no_active_offer`.
 En la base de datos se reutilizan las columnas de JS-001: `offer_type`, `price_cents`
 (precio rebajado), `original_price_cents` (precio normal) y `offer_expires_at`.
 
+### Fotografía de un anuncio (US-015.b)
+
+Un anuncio puede tener una fotografía propia. `POST /api/provider/experiences` y
+`PATCH /api/provider/experiences/:id` aceptan `imageUrl`, con las mismas reglas en borrador
+y en publicado. Solo se guardan dos formas de dirección, porque el front la pone en
+`<img src>`:
+
+- `https://` con dominio y sin usuario ni contraseña: `https://images.example.com/velero.jpg`.
+- Un archivo propio de `apps/web/public/images/`: `/images/yacht.jpg`.
+
+En el `PATCH`, `imageUrl: null` quita la foto propia. Si un cambio no incluye `imageUrl`,
+la foto no cambia.
+
+`GET /api/experiences`, `GET /api/offers`, `GET /api/experiences/:id` y las rutas
+`/api/provider/experiences` devuelven `imageUrl`, que es `null` si el anuncio no tiene foto
+propia. Con `null`, o si la imagen no carga, el front muestra la imagen por defecto de su
+categoría (US-015.a).
+
+| Caso | Status | Cuerpo |
+| --- | --- | --- |
+| Dirección no segura: `http://`, `javascript:`, `data:`, `//host`, otra carpeta, `..`, vacía, con espacios o de más de 2048 caracteres | `400` | `{ "error": "invalid_image_url" }` (no cambia) |
+| Anuncio de otro proveedor | `403` | `{ "error": "forbidden" }` (no cambia) |
+
+En la base de datos, `image_url` (migración `experience_image_url`) admite `NULL`. Desde el
+frontend: `client.api.provider.experiences[":id"].$patch({ param: { id }, json: { imageUrl } })`.
+
 ## Despliegue y credenciales
 
 Los despliegues los hace siempre GitHub Actions; nadie necesita acceso a Cloudflare para desarrollar.
