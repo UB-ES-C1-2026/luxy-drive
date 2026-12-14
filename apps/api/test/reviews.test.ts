@@ -178,6 +178,15 @@ it("answers 404 for a draft or a missing experience and 400 for an invalid id", 
   expect(await publicReviews("abc")).toEqual({ status: 400, body: { error: "invalid_id" } });
 });
 
+it("answers 404 for a hidden listing, also when it has reviews (US-030)", async () => {
+  await storedReview(5, "Bien", now, 9001);
+  expect((await publicReviews(1)).status).toBe(200);
+  await env.DB.prepare("UPDATE experiences SET hidden_at = ?, hidden_reason = ? WHERE id = 1")
+    .bind(now, "Fotos de otro vehículo")
+    .run();
+  expect(await publicReviews(1)).toEqual({ status: 404, body: { error: "not_found" } });
+});
+
 it("refuses a second review of the same reservation", async () => {
   const id = await reservation();
   await review({ reservationId: id, ...good });

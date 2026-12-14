@@ -541,7 +541,8 @@ proveedor). La denuncia **no** oculta el anuncio por sí sola. Responde `201` co
 
 Un anuncio **ocultado** (`experiences.hidden_at`, con su motivo en `hidden_reason`) deja de
 estar disponible: desaparece del catálogo y de las ofertas, su detalle responde
-`404 not_found`, no se puede solicitar y el proveedor no puede confirmar solicitudes. Las
+`404 not_found`, igual que sus valoraciones (`GET /api/experiences/:id/reviews`), no se puede
+solicitar y el proveedor no puede confirmar solicitudes. Las
 denuncias se guardan en `reports`, con el estado `pending`, `hidden` o `dismissed`.
 
 La revisión por un administrador (`GET /api/admin/reports` y `PATCH /api/admin/reports/:id`

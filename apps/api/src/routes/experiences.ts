@@ -176,7 +176,7 @@ export const experiences = new Hono<{ Bindings: Bindings }>()
       const { id } = c.req.valid("param");
       try {
         const listing = await c.env.DB.prepare(
-          "SELECT 1 FROM experiences WHERE id = ? AND published = 1",
+          "SELECT 1 FROM experiences WHERE id = ? AND published = 1 AND hidden_at IS NULL",
         )
           .bind(id)
           .first();
