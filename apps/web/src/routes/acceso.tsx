@@ -67,7 +67,12 @@ function Login() {
         const user = await res.json();
         setSessionUser(user);
         return router.history.push(
-          redirect ?? (user.role === "provider" ? "/proveedor" : "/cuenta"),
+          redirect ??
+            (user.role === "admin"
+              ? "/admin"
+              : user.role === "provider"
+                ? "/proveedor"
+                : "/cuenta"),
         );
       }
       // Email inexistente y contraseña incorrecta dan el mismo 401: no revelamos qué cuentas existen.

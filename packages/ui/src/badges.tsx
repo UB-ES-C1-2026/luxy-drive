@@ -1,5 +1,5 @@
 import type { HTMLAttributes, ReactNode } from "react";
-import { Star } from "./icons";
+import { BadgeCheck, Star } from "./icons";
 import { cx } from "./utils";
 
 export type OfferBadgeProps = HTMLAttributes<HTMLSpanElement> & {
@@ -75,6 +75,25 @@ export function Rating({ value, reviewCount, className, ...props }: RatingProps)
         {value.toLocaleString("es-ES", { minimumFractionDigits: 1, maximumFractionDigits: 2 })}
       </span>
       {reviewCount !== undefined && <span className="text-muted">({reviewCount})</span>}
+    </span>
+  );
+}
+
+export type VerifiedBadgeProps = HTMLAttributes<HTMLSpanElement>;
+
+/** Distintivo de confianza para proveedores verificados. */
+export function VerifiedBadge({
+  className,
+  children = "Proveedor verificado",
+  ...props
+}: VerifiedBadgeProps) {
+  return (
+    <span
+      className={cx("inline-flex items-center gap-1.5 text-caption text-ink", className)}
+      {...props}
+    >
+      <BadgeCheck aria-hidden className="size-4 shrink-0" />
+      <span>{children}</span>
     </span>
   );
 }

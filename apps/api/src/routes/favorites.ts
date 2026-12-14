@@ -2,6 +2,7 @@ import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
 import { z } from "zod";
 import { type AuthEnv, requireUser, sameOrigin } from "../auth/session";
+import { AVAILABLE_SEATS_SQL } from "../availability";
 import { type ExperienceSummaryRow, toSummary } from "./experiences";
 
 const experienceParam = z.object({
@@ -18,9 +19,13 @@ export const favorites = new Hono<AuthEnv>()
     try {
       const { results } = await c.env.DB.prepare(
         `SELECT experiences.id, experiences.title, experiences.category, experiences.location,
-                experiences.service_at, experiences.price_cents, experiences.offer_type
+                experiences.service_at, experiences.capacity, experiences.price_cents,
+                experiences.offer_type, experiences.booking_mode, experiences.image_url,
+                CASE WHEN provider_verifications.status = 'verified' THEN 1 ELSE 0 END AS verified,
+                ${AVAILABLE_SEATS_SQL} AS available_seats
          FROM favorites
          JOIN experiences ON experiences.id = favorites.experience_id
+         LEFT JOIN provider_verifications ON provider_verifications.user_id = experiences.provider_id
          WHERE favorites.user_id = ? AND experiences.published = 1
          ORDER BY favorites.created_at DESC, favorites.experience_id DESC`,
       )

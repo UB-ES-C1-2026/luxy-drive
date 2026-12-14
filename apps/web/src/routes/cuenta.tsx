@@ -33,7 +33,11 @@ export const Route = createFileRoute("/cuenta")({
 
 const PageButton = createLink(ButtonLink);
 
-const roleLabel = { client: "Cuenta de cliente", provider: "Cuenta de proveedor" };
+const roleLabel = {
+  client: "Cuenta de cliente",
+  provider: "Cuenta de proveedor",
+  admin: "Cuenta de administrador",
+};
 
 function Account() {
   const user = useSessionUser();
@@ -75,7 +79,9 @@ function Account() {
       </div>
       <Text tone="body">Tu sesión está iniciada. Ya puedes explorar y reservar experiencias.</Text>
       <div className="flex flex-wrap gap-3">
-        {user.role === "provider" ? (
+        {user.role === "admin" ? (
+          <PageButton to="/admin">Ir al panel de administración</PageButton>
+        ) : user.role === "provider" ? (
           <PageButton to="/proveedor">Ir a la zona de proveedor</PageButton>
         ) : (
           <PageButton to="/experiencias">Ver experiencias</PageButton>

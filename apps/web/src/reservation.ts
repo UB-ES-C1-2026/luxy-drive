@@ -16,6 +16,7 @@ export type ReservationSummary = {
   id: number;
   experienceTitle: string;
   serviceAt: string;
+  seats?: number;
   status: ReservationStatus;
   /** Importe de la reserva en euros. */
   price: number;

@@ -10,6 +10,7 @@ import {
   Container,
   Divider,
   EmptyState,
+  formatPrice,
   formatPriceCents,
   Heading,
   HeartButton,
@@ -31,6 +32,7 @@ import {
   TextLink,
   TopNav,
   Users,
+  VerifiedBadge,
 } from "@luxydrive/ui";
 import { createFileRoute, createLink, Link, useRouter } from "@tanstack/react-router";
 import type { InferResponseType } from "hono/client";
@@ -41,6 +43,7 @@ import { ensureFavoritesLoaded, useFavorites } from "../favorites";
 import { listingImage } from "../listing-image";
 import { splitPrice } from "../price";
 import { RequestReservation } from "../request-reservation";
+import { seatsLeftLabel } from "../shared-seats";
 
 type SuggestedExperience = InferResponseType<
   (typeof client.api.experiences)[":id"]["suggestions"]["$get"],
@@ -204,7 +207,12 @@ function ExperienceDetail() {
   }
 
   const { experience, suggestions } = result;
-  const people = experience.capacity === 1 ? "1 persona" : `Hasta ${experience.capacity} personas`;
+  const isShared = experience.bookingMode === "shared";
+  const people = isShared
+    ? `${seatsLeftLabel(experience.availableSeats)} de ${experience.capacity}`
+    : experience.capacity === 1
+      ? "1 persona"
+      : `Hasta ${experience.capacity} personas`;
 
   return (
     <DetailPage backLink>
@@ -221,8 +229,13 @@ function ExperienceDetail() {
           image={listingImage(experience)}
           className="md:col-start-1 md:row-start-2"
         >
-          {offerBadge[experience.offerType] && (
-            <div className="absolute top-3 left-3">{offerBadge[experience.offerType]}</div>
+          {(offerBadge[experience.offerType] || isShared) && (
+            <div className="absolute top-3 left-3 flex flex-wrap gap-2">
+              {offerBadge[experience.offerType]}
+              {isShared && (
+                <OfferBadge icon={<Users aria-hidden />}>Experiencia compartida</OfferBadge>
+              )}
+            </div>
           )}
           {canFavorite && (
             <HeartButton
@@ -239,18 +252,36 @@ function ExperienceDetail() {
           <Heading as="h1" variant="display-lg" className="break-words">
             {experience.title}
           </Heading>
-          <Text tone="muted">
-            {categoryLabel[experience.category]} · {experience.location}
-          </Text>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <Text tone="muted">
+              {categoryLabel[experience.category]} · {experience.location}
+            </Text>
+            {experience.verified && <VerifiedBadge />}
+          </div>
         </div>
 
         <BookingCard
-          price={experience.price}
-          priceUnit={experience.priceUnit}
-          priceDetail={<PerPersonPrice price={experience.price} capacity={experience.capacity} />}
+          price={isShared ? experience.pricePerSeat : experience.price}
+          priceUnit={isShared ? "por plaza" : experience.priceUnit}
+          showCents={isShared}
+          priceDetail={
+            isShared ? (
+              <p>
+                {seatsLeftLabel(experience.availableSeats)} · Experiencia completa:{" "}
+                {formatPrice(experience.price)}
+              </p>
+            ) : (
+              <PerPersonPrice price={experience.price} capacity={experience.capacity} />
+            )
+          }
           className="md:sticky md:top-6 md:col-start-2 md:row-span-2 md:row-start-2 md:self-start"
         >
-          <RequestReservation experienceId={experience.id} />
+          <RequestReservation
+            experienceId={experience.id}
+            bookingMode={experience.bookingMode}
+            availableSeats={experience.availableSeats}
+            pricePerSeat={experience.pricePerSeat}
+          />
         </BookingCard>
 
         <div className="flex flex-col gap-8 md:col-start-1 md:row-start-3">
