@@ -413,8 +413,26 @@ datos enviados. `status` es `unverified` (sin solicitud), `pending`, `verified` 
 
 `GET /api/provider/reservations` incluye `clientVerified`: `true` solo si la identidad del
 cliente está `verified`. El cliente no lo ve en sus propias reservas. Se guarda en
-`client_verifications`, con una fila por cliente. La resolución por un administrador llegará
-cuando exista el rol `admin` (#190).
+`client_verifications`, con una fila por cliente.
+
+**Revisión, solo para `admin`** (`401` sin sesión, `403` al resto):
+
+- `GET /api/admin/verifications/clients` lista las solicitudes, primero las pendientes y
+  después de la más reciente a la más antigua: `[{ id, name, fullName, documentNumber,
+  birthDate, status, reason, submittedAt, resolvedAt }]`. `id` es el del cliente. Es la única
+  ruta que devuelve los datos identificativos.
+- `PATCH /api/admin/verifications/clients/:id` resuelve la solicitud pendiente de ese cliente
+  y responde `200` con ella: `{ "status": "verified" }` o
+  `{ "status": "rejected", "reason": "El documento no coincide con el nombre." }`. El motivo
+  es obligatorio al rechazar, y el cliente lo ve en `GET /api/client/verification`.
+
+| Caso | Status | Cuerpo |
+| --- | --- | --- |
+| Rechazo sin motivo, en blanco o de más de 500 caracteres | `400` | `{ "error": "invalid_reason" }` |
+| `status` distinto de `verified` o `rejected` | `400` | `{ "error": "invalid_status" }` |
+| `id` no es un entero positivo | `400` | `{ "error": "invalid_id" }` |
+| El cliente no ha enviado ninguna solicitud | `404` | `{ "error": "not_found" }` |
+| La solicitud ya estaba resuelta | `409` | `{ "error": "already_resolved" }` |
 
 ### API de registro de proveedor y rutas de proveedor (US-033.b)
 

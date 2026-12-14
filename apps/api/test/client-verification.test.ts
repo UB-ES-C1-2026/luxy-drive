@@ -1,5 +1,6 @@
 import { env, SELF } from "cloudflare:test";
 import { beforeEach, expect, it } from "vitest";
+import { hashPassword } from "../src/auth/password";
 
 // US-031.b: a client sends their (fictitious) identity data and follows its review; the
 // provider sees whether the client of a request is verified.
@@ -49,7 +50,6 @@ async function stored(userId = client.id) {
 }
 
 async function resolve(userId: number, decision: "verified" | "rejected", reason?: string) {
-  // The admin route arrives with the admin role (#190); until then, straight in the table.
   await env.DB.prepare(
     "UPDATE client_verifications SET status = ?, reason = ?, resolved_at = ? WHERE user_id = ?",
   )
@@ -231,4 +231,127 @@ it("keeps each client's request apart", async () => {
   expect((await status(other.cookie)).body).toEqual(
     expect.objectContaining({ status: "unverified" }),
   );
+});
+
+// Admin review (US-031.b): list the requests and verify or reject them with a reason.
+async function createAdmin(email: string) {
+  const passwordHash = await hashPassword("adminpass123", env.AUTH_PEPPER);
+  await env.DB.prepare(
+    "INSERT INTO users (name, email, password_hash, role, is_admin) VALUES ('Admin', ?, ?, 'client', 1)",
+  )
+    .bind(email, passwordHash)
+    .run();
+  const login = await SELF.fetch(`${base}/auth/login`, {
+    method: "POST",
+    headers: { "content-type": "application/json", origin },
+    body: JSON.stringify({ email, password: "adminpass123" }),
+  });
+  return (login.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
+}
+
+function decide(userId: number | string, body: unknown, cookie: string) {
+  return SELF.fetch(`${base}/admin/verifications/clients/${userId}`, {
+    method: "PATCH",
+    headers: { "content-type": "application/json", origin, cookie },
+    body: JSON.stringify(body),
+  });
+}
+
+it("lists the requests for an admin with the identity data, pending first", async () => {
+  const admin = await createAdmin("admin@example.com");
+  await submit();
+  await submit(identity, other.cookie);
+  await resolve(client.id, "verified");
+
+  const response = await SELF.fetch(`${base}/admin/verifications/clients`, {
+    headers: { cookie: admin },
+  });
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual([
+    expect.objectContaining({
+      id: other.id,
+      name: "Demo",
+      fullName: identity.fullName,
+      documentNumber: "X1234567L",
+      birthDate: identity.birthDate,
+      status: "pending",
+      reason: null,
+      resolvedAt: null,
+    }),
+    expect.objectContaining({ id: client.id, status: "verified" }),
+  ]);
+});
+
+it("lets an admin verify a pending request", async () => {
+  const admin = await createAdmin("admin@example.com");
+  await submit();
+  const response = await decide(client.id, { status: "verified" }, admin);
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual(
+    expect.objectContaining({ id: client.id, status: "verified", reason: null }),
+  );
+  expect((await status()).body).toEqual(expect.objectContaining({ status: "verified" }));
+});
+
+it("lets an admin reject with a reason that the client then sees", async () => {
+  const admin = await createAdmin("admin@example.com");
+  await submit();
+  const response = await decide(
+    client.id,
+    { status: "rejected", reason: "El documento no coincide con el nombre." },
+    admin,
+  );
+  expect(response.status).toBe(200);
+  expect((await status()).body).toEqual(
+    expect.objectContaining({
+      status: "rejected",
+      reason: "El documento no coincide con el nombre.",
+    }),
+  );
+});
+
+it("answers 409 when the request is already resolved, without changing it", async () => {
+  const admin = await createAdmin("admin@example.com");
+  await submit();
+  await resolve(client.id, "verified");
+  const response = await decide(client.id, { status: "rejected", reason: "Tarde" }, admin);
+  expect(response.status).toBe(409);
+  expect(await response.json()).toEqual({ error: "already_resolved" });
+  expect(await stored()).toEqual(expect.objectContaining({ status: "verified" }));
+});
+
+it.each([
+  ["a rejection without a reason", { status: "rejected" }, "invalid_reason"],
+  ["a blank reason", { status: "rejected", reason: "  " }, "invalid_reason"],
+  ["a reason that is too long", { status: "rejected", reason: "x".repeat(501) }, "invalid_reason"],
+  ["an unknown status", { status: "pending" }, "invalid_status"],
+])("answers 400 for %s and changes nothing", async (_, body, error) => {
+  const admin = await createAdmin("admin@example.com");
+  await submit();
+  const response = await decide(client.id, body, admin);
+  expect(response.status).toBe(400);
+  expect(await response.json()).toEqual({ error });
+  expect(await stored()).toEqual(expect.objectContaining({ status: "pending" }));
+});
+
+it("answers 404 without a request and 400 for an invalid id", async () => {
+  const admin = await createAdmin("admin@example.com");
+  const missing = await decide(client.id, { status: "verified" }, admin);
+  expect(missing.status).toBe(404);
+  expect(await missing.json()).toEqual({ error: "not_found" });
+  const invalid = await decide("abc", { status: "verified" }, admin);
+  expect(invalid.status).toBe(400);
+  expect(await invalid.json()).toEqual({ error: "invalid_id" });
+});
+
+it("keeps the review for admins only", async () => {
+  await submit();
+  for (const cookie of [client.cookie, provider.cookie]) {
+    const list = await SELF.fetch(`${base}/admin/verifications/clients`, { headers: { cookie } });
+    expect(list.status).toBe(403);
+    const patch = await decide(client.id, { status: "verified" }, cookie);
+    expect(patch.status).toBe(403);
+  }
+  expect((await SELF.fetch(`${base}/admin/verifications/clients`)).status).toBe(401);
+  expect(await stored()).toEqual(expect.objectContaining({ status: "pending" }));
 });
