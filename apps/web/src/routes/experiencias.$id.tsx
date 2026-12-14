@@ -8,10 +8,13 @@ import {
   ChevronLeft,
   CircleAlert,
   Container,
+  Divider,
   EmptyState,
   formatPriceCents,
   Heading,
+  ListingCard,
   type ListingCategory,
+  ListingGrid,
   ListingPhoto,
   Logo,
   Notice,
@@ -29,6 +32,7 @@ import {
   Users,
 } from "@luxydrive/ui";
 import { createFileRoute, createLink, Link, useRouter } from "@tanstack/react-router";
+import type { InferResponseType } from "hono/client";
 import type { ReactNode } from "react";
 import { AccountNav } from "../account-nav";
 import { client } from "../api";
@@ -36,17 +40,40 @@ import { listingImage } from "../listing-image";
 import { splitPrice } from "../price";
 import { RequestReservation } from "../request-reservation";
 
+type SuggestedExperience = InferResponseType<
+  (typeof client.api.experiences)[":id"]["suggestions"]["$get"],
+  200
+>[number];
+
+async function loadSuggestions(id: string): Promise<SuggestedExperience[]> {
+  try {
+    const res = await client.api.experiences[":id"].suggestions.$get({ param: { id } });
+    if (res.status !== 200) return [];
+    const rows = await res.json();
+    return Array.isArray(rows) ? rows.slice(0, 3) : [];
+  } catch {
+    return [];
+  }
+}
+
 export const Route = createFileRoute("/experiencias/$id")({
   loader: async ({ params }) => {
-    const [res, reviews] = await Promise.all([
+    const [res, reviews, suggestions] = await Promise.all([
       client.api.experiences[":id"].$get({ param: { id: params.id } }),
       loadReviews(params.id),
+      loadSuggestions(params.id),
     ]);
     if (res.status === 200) {
-      return { status: "available" as const, experience: await res.json(), reviews };
+      const experience = await res.json();
+      return {
+        status: "available" as const,
+        experience,
+        reviews,
+        suggestions: suggestions.filter((item) => item.id !== experience.id),
+      };
     }
-    // 410: existe pero ya no se ofrece. La API no devuelve sus datos.
-    if (res.status === 410) return { status: "not_available" as const, reviews };
+    // 410: existe pero ya no se ofrece. La API no devuelve sus datos, pero sí alternativas.
+    if (res.status === 410) return { status: "not_available" as const, reviews, suggestions };
     if (res.status === 404 || res.status === 400) return { status: "not_found" as const };
     throw new Error("experience_unavailable");
   },
@@ -96,6 +123,13 @@ const serviceDay = new Intl.DateTimeFormat("es-ES", {
   timeZone: "Europe/Madrid",
 });
 const serviceTime = new Intl.DateTimeFormat("es-ES", {
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "Europe/Madrid",
+});
+const cardServiceDate = new Intl.DateTimeFormat("es-ES", {
+  day: "numeric",
+  month: "short",
   hour: "2-digit",
   minute: "2-digit",
   timeZone: "Europe/Madrid",
@@ -160,11 +194,12 @@ function ExperienceDetail() {
             <ReviewsSection reviews={result.reviews} />
           </div>
         )}
+        <SuggestedExperiences suggestions={result.suggestions} />
       </DetailPage>
     );
   }
 
-  const { experience } = result;
+  const { experience, suggestions } = result;
   const people = experience.capacity === 1 ? "1 persona" : `Hasta ${experience.capacity} personas`;
 
   return (
@@ -217,7 +252,43 @@ function ExperienceDetail() {
           <ReviewsSection reviews={result.reviews} />
         </div>
       </div>
+      <SuggestedExperiences suggestions={suggestions} />
     </DetailPage>
+  );
+}
+
+function SuggestedExperiences({ suggestions }: { suggestions: SuggestedExperience[] }) {
+  if (suggestions.length === 0) return null;
+
+  return (
+    <>
+      <Divider />
+      <section aria-labelledby="suggested-experiences" className="flex flex-col gap-6">
+        <Heading as="h2" id="suggested-experiences" variant="display-md">
+          También te puede interesar
+        </Heading>
+        <ListingGrid>
+          {suggestions.map((item) => (
+            <li key={item.id}>
+              <ListingCard
+                category={item.category}
+                image={{
+                  src: `/images/${item.category}.jpg`,
+                  alt: categoryLabel[item.category],
+                }}
+                badge={offerBadge[item.offerType]}
+                title={item.title}
+                href={`/experiencias/${item.id}`}
+                location={`${categoryLabel[item.category]} · ${item.location}`}
+                dates={cardServiceDate.format(new Date(item.serviceAt))}
+                price={item.price}
+                priceUnit={item.priceUnit}
+              />
+            </li>
+          ))}
+        </ListingGrid>
+      </section>
+    </>
   );
 }
 
