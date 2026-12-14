@@ -13,6 +13,9 @@ export type ReservationRow = {
   status: "pending" | "confirmed" | "rejected";
   created_at: number;
   client_name: string;
+  review_rating: number | null;
+  review_comment: string | null;
+  reviewed_at: number | null;
   payment_reference: string | null;
   payment_method: PaymentMethod | null;
   paid_at: number | null;
@@ -25,11 +28,14 @@ type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 export const RESERVATION_SELECT = `SELECT reservations.id, reservations.experience_id,
          experiences.title, experiences.service_at, reservations.price_cents,
          reservations.status, reservations.created_at, users.name AS client_name,
+         reviews.rating AS review_rating, reviews.comment AS review_comment,
+         reviews.created_at AS reviewed_at,
          reservation_payments.reference AS payment_reference,
          reservation_payments.method AS payment_method, reservation_payments.paid_at
   FROM reservations
   JOIN experiences ON experiences.id = reservations.experience_id
   JOIN users ON users.id = reservations.client_id
+  LEFT JOIN reviews ON reviews.reservation_id = reservations.id
   LEFT JOIN reservation_payments ON reservation_payments.reservation_id = reservations.id`;
 
 export function toReservation(row: ReservationRow) {
@@ -42,6 +48,15 @@ export function toReservation(row: ReservationRow) {
     currency: "EUR" as const,
     status: row.status,
     createdAt: new Date(row.created_at * 1000).toISOString(),
+    // The client's review of this reservation (US-022), or null while it has none.
+    review:
+      row.review_rating === null || row.review_comment === null || row.reviewed_at === null
+        ? null
+        : {
+            rating: row.review_rating,
+            comment: row.review_comment,
+            createdAt: new Date(row.reviewed_at * 1000).toISOString(),
+          },
     // The receipt of the simulated payment (US-021), or null while it is not paid.
     payment:
       row.paid_at === null || row.payment_reference === null || row.payment_method === null

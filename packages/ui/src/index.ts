@@ -102,6 +102,11 @@ export {
 export { NotificationLink, type NotificationLinkProps } from "./notification-link";
 export { type RadioCardOption, RadioCards, type RadioCardsProps } from "./radio-cards";
 export { SearchBar, type SearchBarProps, SearchOrb, type SearchSegment } from "./search-bar";
+export {
+  StarRatingInput,
+  type StarRatingInputProps,
+  StarRatingValue,
+} from "./star-rating-input";
 export { ColorSwatch, type ColorSwatchProps } from "./swatch";
 export { Switch, type SwitchProps } from "./switch";
 export { TextLink, type TextLinkProps } from "./text-link";

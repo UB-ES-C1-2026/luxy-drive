@@ -6,6 +6,8 @@ export const reservationStatusLabel = {
 
 export type ReservationStatus = keyof typeof reservationStatusLabel;
 
+/** Valoración del cliente (US-022); `null` mientras no la ha valorado. */
+export type ReservationReview = { rating: number; comment: string; createdAt: string };
 /** Comprobante del pago simulado (US-021); `null` mientras no está pagada. */
 export type ReservationPayment = { reference: string; method: string; paidAt: string };
 
@@ -17,7 +19,31 @@ export type ReservationSummary = {
   /** Importe de la reserva en euros. */
   price: number;
   payment: ReservationPayment | null;
+  review: ReservationReview | null;
 };
+
+function isReview(value: unknown): value is ReservationReview | null {
+  if (value === null) return true;
+  if (!value || typeof value !== "object") return false;
+  return (
+    "rating" in value &&
+    typeof value.rating === "number" &&
+    "comment" in value &&
+    typeof value.comment === "string" &&
+    "createdAt" in value &&
+    typeof value.createdAt === "string" &&
+    Number.isFinite(Date.parse(value.createdAt))
+  );
+}
+
+/** Se puede valorar una reserva confirmada cuyo servicio ya ha pasado, una sola vez. */
+export function canReview(reservation: ReservationSummary, now = Date.now()) {
+  return (
+    reservation.status === "confirmed" &&
+    reservation.review === null &&
+    Date.parse(reservation.serviceAt) <= now
+  );
+}
 
 function isPayment(value: unknown): value is ReservationPayment | null {
   if (value === null) return true;
@@ -51,7 +77,9 @@ export function isReservationSummary(value: unknown): value is ReservationSummar
     typeof value.price === "number" &&
     Number.isFinite(value.price) &&
     "payment" in value &&
-    isPayment(value.payment)
+    isPayment(value.payment) &&
+    "review" in value &&
+    isReview(value.review)
   );
 }
 

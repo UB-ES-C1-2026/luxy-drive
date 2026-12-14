@@ -81,6 +81,7 @@ it("creates a pending request on an available experience", async () => {
     currency: "EUR",
     status: "pending",
     createdAt: expect.any(String),
+    review: null,
     payment: null,
   });
 

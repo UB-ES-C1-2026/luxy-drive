@@ -278,6 +278,43 @@ y se combina con `category` y `location`. Desde el frontend:
 Una experiencia sin publicar responde como inexistente para no revelar borradores.
 "Disponible" sigue la definición del modelo, con `now` calculado una vez por petición.
 
+### Valoraciones (US-022.b)
+
+`POST /api/reviews` con `{ "reservationId": 12, "rating": 5, "comment": "Una tarde perfecta." }`
+valora una reserva del cliente de la sesión. Solo se puede valorar una reserva `confirmed`
+cuyo servicio ya ha pasado, y una sola vez. `rating` es un entero de 1 a 5 y `comment`, un
+texto de 1 a 500 caracteres (sin contar los espacios de los extremos). Responde `201` con
+`{ id, reservationId, experienceId, rating, comment, createdAt }`. Desde el frontend:
+`client.api.reviews.$post({ json: { reservationId, rating, comment } })`.
+
+| Caso | Status | Cuerpo |
+| --- | --- | --- |
+| Sin sesión | `401` | `{ "error": "unauthorized" }` |
+| Sesión de proveedor, u `Origin` distinto | `403` | `{ "error": "forbidden" }` / `{ "error": "invalid_origin" }` |
+| Reserva de otro cliente | `403` | `{ "error": "forbidden" }` |
+| Campo no válido | `400` | `invalid_reservation_id`, `invalid_rating` o `invalid_comment` |
+| La reserva no existe | `404` | `{ "error": "not_found" }` |
+| Ya está valorada | `409` | `{ "error": "already_reviewed" }` |
+| No está `confirmed` (pendiente, rechazada…) | `409` | `{ "error": "invalid_reservation_status" }` |
+| El servicio aún no ha pasado | `409` | `{ "error": "service_not_finished" }` |
+
+`GET /api/experiences/:id/reviews` es público y devuelve las valoraciones de una experiencia
+publicada, de la más reciente a la más antigua. Responde aunque la experiencia ya no esté
+disponible, porque solo se valora cuando el servicio ha pasado. Nunca dice quién la escribió.
+
+```json
+{
+  "average": 4.5,
+  "count": 2,
+  "reviews": [{ "id": 3, "rating": 4, "comment": "Muy recomendable.", "createdAt": "2026-12-13T14:00:00.000Z" }]
+}
+```
+
+`average` va redondeada a un decimal y es `null` si no hay valoraciones. Un borrador o una
+experiencia que no existe responde `404 not_found`. `GET /api/reservations` y
+`GET /api/provider/reservations` incluyen `review` (`{ rating, comment, createdAt }`), que es
+`null` mientras la reserva no está valorada. Las valoraciones se guardan en la tabla `reviews`.
+
 ### API de ofertas (JS-001.b)
 
 `GET /api/offers` devuelve `200` con las experiencias que tienen una oferta flash

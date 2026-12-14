@@ -13,11 +13,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { client } from "./api";
 import { PayReservation } from "./pay-reservation";
 import {
+  canReview,
   formatReservationDate,
   isReservationSummary,
   type ReservationSummary,
   reservationStatusLabel,
 } from "./reservation";
+import { ReviewReservation } from "./review-reservation";
 import { setSessionUser } from "./session";
 
 type LoadState =
@@ -126,10 +128,14 @@ export function MyReservations() {
                 <div className="flex flex-col items-end gap-2">
                   <Text as="strong" variant="body-sm">
                     {reservationStatusLabel[request.status]}
+                    {request.review && " · Valorada"}
                   </Text>
                   {request.payment && <StatusBadge icon={<CircleCheck />}>Pagada</StatusBadge>}
                   {request.status === "confirmed" && !request.payment && (
                     <PayReservation reservation={request} onDone={refresh} />
+                  )}
+                  {canReview(request) && (
+                    <ReviewReservation reservation={request} onDone={refresh} />
                   )}
                 </div>
               </li>

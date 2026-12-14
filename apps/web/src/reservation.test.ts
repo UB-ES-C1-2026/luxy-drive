@@ -8,6 +8,7 @@ const base = {
   status: "confirmed",
   price: 900,
   payment: null,
+  review: null,
 };
 
 describe("isReservationSummary", () => {
