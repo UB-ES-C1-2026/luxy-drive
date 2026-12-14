@@ -13,6 +13,7 @@ import {
 import { createFileRoute, createLink, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 import { AccountNav } from "../account-nav";
+import { MyNotifications } from "../my-notifications";
 import { MyReservations } from "../my-reservations";
 import { loadSession, logout, useSessionUser } from "../session";
 
@@ -78,6 +79,7 @@ function Account() {
           {leaving ? "Cerrando sesión…" : "Cerrar sesión"}
         </Button>
       </div>
+      {user.role === "client" && <MyNotifications key={`avisos-${user.id}`} />}
       {user.role === "client" && <MyReservations key={user.id} />}
     </AccountPage>
   );

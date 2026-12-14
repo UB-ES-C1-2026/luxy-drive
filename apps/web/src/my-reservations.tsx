@@ -1,14 +1,27 @@
-import { Button, EmptyState, Heading, MessageSquare, Notice, Skeleton, Text } from "@luxydrive/ui";
+import {
+  Button,
+  CircleCheck,
+  EmptyState,
+  Heading,
+  MessageSquare,
+  Notice,
+  Skeleton,
+  StatusBadge,
+  Text,
+} from "@luxydrive/ui";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { client } from "./api";
+import { PayReservation } from "./pay-reservation";
 import {
+  canReview,
   formatReservationDate,
   isReservationSummary,
   type ReservationSummary,
   reservationStatusLabel,
 } from "./reservation";
 import { prefetchReservationThreads } from "./reservation-messages";
+import { ReviewReservation } from "./review-reservation";
 import { setSessionUser, useSessionUser } from "./session";
 
 type LoadState =
@@ -106,10 +119,28 @@ export function MyReservations() {
                         {formatReservationDate(request.serviceAt)}
                       </time>
                     </Text>
+                    {request.payment && (
+                      <Text variant="body-sm" tone="muted" className="break-words">
+                        Referencia {request.payment.reference} · Pagada el{" "}
+                        <time dateTime={request.payment.paidAt}>
+                          {formatReservationDate(request.payment.paidAt)}
+                        </time>
+                      </Text>
+                    )}
                   </div>
-                  <Text as="strong" variant="body-sm">
-                    {reservationStatusLabel[request.status]}
-                  </Text>
+                  <div className="flex flex-col items-end gap-2">
+                    <Text as="strong" variant="body-sm">
+                      {reservationStatusLabel[request.status]}
+                      {request.review && " · Valorada"}
+                    </Text>
+                    {request.payment && <StatusBadge icon={<CircleCheck />}>Pagada</StatusBadge>}
+                    {request.status === "confirmed" && !request.payment && (
+                      <PayReservation reservation={request} onDone={refresh} />
+                    )}
+                    {canReview(request) && (
+                      <ReviewReservation reservation={request} onDone={refresh} />
+                    )}
+                  </div>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Button
