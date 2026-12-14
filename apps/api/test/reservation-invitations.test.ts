@@ -251,3 +251,50 @@ it("rejects invalid emails, missing reservations, and rejected reservations", as
   expect(missing.status).toBe(404);
   expect(await missing.json()).toEqual({ error: "not_found" });
 });
+
+it("does not let a guest join a reservation that was cancelled or rejected after the invite", async () => {
+  const cancelledId = await seedReservation({ status: "confirmed" });
+  const cancelledInvite = (await (await invite(cancelledId, "ana@example.com")).json()) as {
+    id: number;
+  };
+  await env.DB.prepare("UPDATE reservations SET status = 'rejected', cancelled_at = ? WHERE id = ?")
+    .bind(now, cancelledId)
+    .run();
+
+  const afterCancel = await accept(cancelledInvite.id, anaCookie);
+  expect(afterCancel.status).toBe(409);
+  expect(await afterCancel.json()).toEqual({ error: "invalid_reservation_status" });
+
+  const rejectedId = await seedReservation({ status: "pending" });
+  const rejectedInvite = (await (await invite(rejectedId, "bea@example.com")).json()) as {
+    id: number;
+  };
+  await env.DB.prepare("UPDATE reservations SET status = 'rejected', decided_at = ? WHERE id = ?")
+    .bind(now, rejectedId)
+    .run();
+
+  const afterReject = await accept(rejectedInvite.id, beaCookie);
+  expect(afterReject.status).toBe(409);
+  expect(await afterReject.json()).toEqual({ error: "invalid_reservation_status" });
+
+  const stored = await env.DB.prepare(
+    "SELECT COUNT(*) AS accepted FROM reservation_invitations WHERE status = 'accepted'",
+  ).first<{ accepted: number }>();
+  expect(stored?.accepted).toBe(0);
+});
+
+it("never exceeds capacity when several invites arrive at the same time", async () => {
+  const reservationId = await seedReservation({ capacity: 3 });
+  const emails = ["ana@example.com", "bea@example.com", "carla@example.com", "dani@example.com"];
+  const responses = await Promise.all(emails.map((email) => invite(reservationId, email)));
+  const statuses = responses.map((response) => response.status);
+  expect(statuses.filter((status) => status === 201)).toHaveLength(2);
+  expect(statuses.filter((status) => status === 409)).toHaveLength(2);
+
+  const stored = await env.DB.prepare(
+    "SELECT COUNT(*) AS total FROM reservation_invitations WHERE reservation_id = ?",
+  )
+    .bind(reservationId)
+    .first<{ total: number }>();
+  expect(stored?.total).toBe(2);
+});

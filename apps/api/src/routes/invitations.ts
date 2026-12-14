@@ -41,6 +41,17 @@ function splitPricePerPerson(priceCents: number, participants: number) {
   return Math.round(priceCents / participants) / 100;
 }
 
+async function isReservationActive(db: D1Database, reservationId: number) {
+  const row = await db
+    .prepare(
+      `SELECT 1 AS active FROM reservations
+       WHERE id = ? AND status IN ('pending', 'confirmed') AND cancelled_at IS NULL`,
+    )
+    .bind(reservationId)
+    .first<{ active: number }>();
+  return row !== null;
+}
+
 function toInvitation(row: Omit<InvitationRow, "invitee_user_id">) {
   return {
     id: row.id,
@@ -107,30 +118,32 @@ export const reservationInvitations = new Hono<AuthEnv>()
 
         if (existingInvite) return c.json({ error: "already_invited" } as const, 409);
 
-        const countRow = await c.env.DB.prepare(
-          "SELECT COUNT(*) AS total FROM reservation_invitations WHERE reservation_id = ?",
-        )
-          .bind(id)
-          .first<{ total: number }>();
-
-        if (1 + (countRow?.total ?? 0) >= reservation.capacity) {
-          return c.json({ error: "capacity_exceeded" } as const, 409);
-        }
-
         const inviteeUser = await c.env.DB.prepare("SELECT id FROM users WHERE email = ?")
           .bind(normalizedEmail)
           .first<{ id: number }>();
 
+        // Capacity and status are checked inside the INSERT so concurrent invites cannot
+        // overfill the group or land on a reservation cancelled in the meantime.
         const created = await c.env.DB.prepare(
           `INSERT INTO reservation_invitations
              (reservation_id, invitee_email, invitee_user_id, status, created_at)
-           VALUES (?, ?, ?, 'pending', ?)
+           SELECT ?, ?, ?, 'pending', ?
+           WHERE 1 + (SELECT COUNT(*) FROM reservation_invitations WHERE reservation_id = ?) < ?
+             AND EXISTS (
+               SELECT 1 FROM reservations
+               WHERE id = ? AND status IN ('pending', 'confirmed') AND cancelled_at IS NULL
+             )
            RETURNING id, reservation_id, invitee_email, status, created_at`,
         )
-          .bind(id, normalizedEmail, inviteeUser?.id ?? null, now)
+          .bind(id, normalizedEmail, inviteeUser?.id ?? null, now, id, reservation.capacity, id)
           .first<Omit<InvitationRow, "invitee_user_id">>();
 
-        if (!created) return c.json({ error: "internal_error" } as const, 500);
+        if (!created) {
+          const active = await isReservationActive(c.env.DB, id);
+          return active
+            ? c.json({ error: "capacity_exceeded" } as const, 409)
+            : c.json({ error: "invalid_reservation_status" } as const, 409);
+        }
         return c.json(toInvitation(created), 201);
       } catch (error) {
         if (String(error).includes("UNIQUE constraint failed")) {
@@ -293,13 +306,26 @@ export const invitations = new Hono<AuthEnv>()
           return c.json({ error: "already_accepted" } as const, 409);
         }
 
-        await c.env.DB.prepare(
+        // The reservation must still be active when the invitation is accepted: a cancelled
+        // or rejected reservation has no group to join.
+        const updated = await c.env.DB.prepare(
           `UPDATE reservation_invitations
            SET status = 'accepted', invitee_user_id = ?
-           WHERE id = ? AND status = 'pending'`,
+           WHERE id = ? AND status = 'pending'
+             AND EXISTS (
+               SELECT 1 FROM reservations
+               WHERE id = ? AND status IN ('pending', 'confirmed') AND cancelled_at IS NULL
+             )`,
         )
-          .bind(userId, id)
+          .bind(userId, id, invitation.reservation_id)
           .run();
+
+        if (updated.meta.changes === 0) {
+          const active = await isReservationActive(c.env.DB, invitation.reservation_id);
+          return active
+            ? c.json({ error: "already_accepted" } as const, 409)
+            : c.json({ error: "invalid_reservation_status" } as const, 409);
+        }
 
         const acceptedRow = await c.env.DB.prepare(
           `SELECT COUNT(*) AS accepted_count

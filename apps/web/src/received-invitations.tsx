@@ -99,7 +99,16 @@ export function ReceivedInvitations() {
         return;
       }
       if (res.status === 409) {
+        const body: unknown = await res.json().catch(() => null);
         await refresh();
+        if (
+          typeof body === "object" &&
+          body !== null &&
+          "error" in body &&
+          body.error === "invalid_reservation_status"
+        ) {
+          setAcceptError("Esta reserva ya no está activa, así que no puedes unirte al grupo.");
+        }
         return;
       }
       setAcceptError("Comprueba tu conexión e inténtalo de nuevo.");
