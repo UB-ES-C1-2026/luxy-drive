@@ -1,9 +1,25 @@
-import { Button, ButtonLink, EmptyState, Heading, Notice, Skeleton, Text } from "@luxydrive/ui";
-import { createFileRoute, createLink, redirect, useRouter } from "@tanstack/react-router";
+import {
+  Button,
+  ButtonLink,
+  EmptyState,
+  Heading,
+  MessageSquare,
+  Notice,
+  Skeleton,
+  Text,
+} from "@luxydrive/ui";
+import {
+  createFileRoute,
+  createLink,
+  redirect,
+  useNavigate,
+  useRouter,
+} from "@tanstack/react-router";
 import { useState } from "react";
 import { ProviderOnly, ProviderPage, requireSession } from "../provider-page";
 import { type Decision, decideRequest, listPendingRequests } from "../provider-reservations";
 import { formatReservationDate } from "../reservation";
+import { prefetchReservationThreads } from "../reservation-messages";
 import { loadSession, setSessionUser, useSessionUser } from "../session";
 
 export const Route = createFileRoute("/proveedor/solicitudes")({
@@ -19,6 +35,7 @@ export const Route = createFileRoute("/proveedor/solicitudes")({
         setSessionUser(null);
         throw redirect({ to: "/acceso", search: { redirect: location.href } });
       }
+      await prefetchReservationThreads(user.id, result.requests, abortController.signal);
       return result.requests;
     },
   },
@@ -33,6 +50,7 @@ type Feedback = { tone: "info" | "error"; title: string };
 function ProviderRequests() {
   const user = useSessionUser();
   const requests = Route.useLoaderData();
+  const navigate = useNavigate();
   const router = useRouter();
   const [savingId, setSavingId] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
@@ -116,6 +134,19 @@ function ProviderRequests() {
                   onClick={() => decide(request.id, "rejected")}
                 >
                   Rechazar
+                </Button>
+                <Button
+                  variant="secondary"
+                  icon={<MessageSquare aria-hidden className="size-4" />}
+                  disabled={savingId !== null}
+                  onClick={() =>
+                    void navigate({
+                      to: "/reservas/$id",
+                      params: { id: String(request.id) },
+                    })
+                  }
+                >
+                  Mensajes
                 </Button>
               </div>
               {savingId === request.id && (
