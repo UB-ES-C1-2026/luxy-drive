@@ -1,7 +1,8 @@
 import { type FormEvent, type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "./button";
 import { BadgeCheck } from "./icons";
-import { cx, formatPrice } from "./utils";
+import { StarRatingValue } from "./star-rating-input";
+import { cx, formatPrice, formatPriceCents } from "./utils";
 
 export type AvatarProps = {
   name: string;
@@ -60,7 +61,9 @@ export function RatingDisplay({ value, reviewCount, stats = [], className }: Rat
           {value.toLocaleString("es-ES", { minimumFractionDigits: 1, maximumFractionDigits: 2 })}
         </p>
         <p className="mt-2 text-title-md text-ink">Valoración de los clientes</p>
-        <p className="text-body-sm text-muted">{reviewCount} reseñas</p>
+        <p className="text-body-sm text-muted">
+          {reviewCount === 1 ? "1 reseña" : `${reviewCount} reseñas`}
+        </p>
       </div>
       {stats.length > 0 && (
         <dl className="flex w-full flex-wrap justify-center divide-x divide-hairline">
@@ -101,7 +104,10 @@ export function AmenityList({ items, className }: { items: Amenity[]; className?
 }
 
 export type ReviewCardProps = {
-  author: string;
+  /** Sin autor (valoraciones anónimas) la cabecera enseña la puntuación y la fecha. */
+  author?: string;
+  /** Puntuación de 1 a 5. */
+  rating?: number;
   avatarSrc?: string;
   date: string;
   children: string;
@@ -109,7 +115,14 @@ export type ReviewCardProps = {
 };
 
 /** Reseña: autor y fecha sobre un extracto de 3 líneas con "Mostrar más". */
-export function ReviewCard({ author, avatarSrc, date, children, className }: ReviewCardProps) {
+export function ReviewCard({
+  author,
+  rating,
+  avatarSrc,
+  date,
+  children,
+  className,
+}: ReviewCardProps) {
   const [expanded, setExpanded] = useState(false);
   const [overflowing, setOverflowing] = useState(false);
   const bodyRef = useRef<HTMLParagraphElement>(null);
@@ -127,13 +140,21 @@ export function ReviewCard({ author, avatarSrc, date, children, className }: Rev
   }, [expanded]);
   return (
     <article className={cx("flex flex-col gap-3", className)}>
-      <div className="flex items-center gap-3">
-        <Avatar name={author} src={avatarSrc} />
-        <div>
-          <p className="text-title-md text-ink">{author}</p>
+      {author ? (
+        <div className="flex items-center gap-3">
+          <Avatar name={author} src={avatarSrc} />
+          <div>
+            <p className="text-title-md text-ink">{author}</p>
+            {rating !== undefined && <StarRatingValue value={rating} />}
+            <p className="text-body-sm text-muted">{date}</p>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-1">
+          {rating !== undefined && <StarRatingValue value={rating} />}
           <p className="text-body-sm text-muted">{date}</p>
         </div>
-      </div>
+      )}
       <p
         ref={bodyRef}
         id={bodyId}
@@ -225,6 +246,8 @@ export type BookingCardProps = {
   price: number;
   /** "experiencia completa", "/ persona". */
   priceUnit: string;
+  /** Muestra siempre dos decimales (p. ej. precio por plaza). */
+  showCents?: boolean;
   originalPrice?: number;
   /** Línea bajo el precio (precio por persona, condiciones). */
   priceDetail?: ReactNode;
@@ -245,6 +268,7 @@ export type BookingCardProps = {
 export function BookingCard({
   price,
   priceUnit,
+  showCents = false,
   originalPrice,
   priceDetail,
   children,
@@ -270,10 +294,12 @@ export function BookingCard({
         {originalPrice !== undefined && (
           <span className="mr-2 text-body-md text-muted line-through">
             <span className="sr-only">Antes </span>
-            {formatPrice(originalPrice)}
+            {showCents ? formatPriceCents(originalPrice) : formatPrice(originalPrice)}
           </span>
         )}
-        <span className="text-display-md">{formatPrice(price)}</span>{" "}
+        <span className="text-display-md">
+          {showCents ? formatPriceCents(price) : formatPrice(price)}
+        </span>{" "}
         <span className="text-body-md">{priceUnit}</span>
       </p>
       {priceDetail && <div className="text-body-sm text-muted">{priceDetail}</div>}

@@ -97,3 +97,7 @@ ON CONFLICT (user_id) DO UPDATE SET
   trade_name = excluded.trade_name,
   description = excluded.description,
   phone = excluded.phone;
+
+-- Administrador de demo (US-025): el workflow registra la cuenta por la API como cliente
+-- y aquí se le da el rol de admin. Si la cuenta no existe, no cambia nada.
+UPDATE users SET is_admin = 1 WHERE email = 'admin.demo@luxydrive.test';

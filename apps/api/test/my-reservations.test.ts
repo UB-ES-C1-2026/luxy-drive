@@ -75,9 +75,12 @@ it("lists only the session client's reservations with their current status, soon
       experienceTitle: "Yate en Ibiza",
       serviceAt: new Date((now + 86400) * 1000).toISOString(),
       price: 900,
+      seats: 1,
       currency: "EUR",
       status: "pending",
       createdAt: new Date((now - 100) * 1000).toISOString(),
+      review: null,
+      payment: null,
     },
     {
       id: expect.any(Number),
@@ -85,9 +88,12 @@ it("lists only the session client's reservations with their current status, soon
       experienceTitle: "Velero en Palma",
       serviceAt: new Date((now + 2 * 86400) * 1000).toISOString(),
       price: 900,
+      seats: 1,
       currency: "EUR",
       status: "rejected",
       createdAt: new Date((now - 300) * 1000).toISOString(),
+      review: null,
+      payment: null,
     },
   ]);
 });

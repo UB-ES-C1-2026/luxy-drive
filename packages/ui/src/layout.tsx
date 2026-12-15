@@ -47,3 +47,12 @@ export function Divider({ tone = "hairline", className, ...props }: DividerProps
     />
   );
 }
+
+export type SurfaceCardProps = HTMLAttributes<HTMLDivElement>;
+
+/** Tarjeta blanca plana con borde hairline y esquinas `rounded.md`. */
+export function SurfaceCard({ className, ...props }: SurfaceCardProps) {
+  return (
+    <div className={cx("rounded-md border border-hairline bg-canvas p-5", className)} {...props} />
+  );
+}

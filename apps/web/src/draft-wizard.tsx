@@ -5,6 +5,7 @@ import {
   formatPrice,
   Heading,
   type ListingCategory,
+  ListingPhoto,
   Notice,
   Plane,
   Sailboat,
@@ -12,10 +13,13 @@ import {
   Text,
   TextArea,
   TextInput,
+  User,
+  Users,
 } from "@luxydrive/ui";
 import type { InferResponseType } from "hono/client";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { client } from "./api";
+import { categoryImage, isSafeImageUrl } from "./listing-image";
 import { nowInMadrid, toMadridLocal } from "./madrid-time";
 import { parsePrice } from "./price";
 
@@ -33,6 +37,18 @@ const categoryIcon: Record<ListingCategory, ReactNode> = {
   camper: <Caravan aria-hidden />,
 };
 
+export type BookingMode = "private" | "shared";
+
+export const bookingModeLabel: Record<BookingMode, string> = {
+  private: "Experiencia privada completa",
+  shared: "Experiencia abierta por plazas",
+};
+
+const bookingModeIcon: Record<BookingMode, ReactNode> = {
+  private: <User aria-hidden />,
+  shared: <Users aria-hidden />,
+};
+
 type Step = {
   field:
     | "title"
@@ -40,12 +56,18 @@ type Step = {
     | "vehicle"
     | "location"
     | "capacity"
+    | "bookingMode"
     | "price"
     | "serviceAt"
+    | "imageUrl"
     | "description";
-  kind: "text" | "choice" | "number" | "price" | "datetime" | "long";
+  kind: "text" | "choice" | "bookingMode" | "number" | "price" | "datetime" | "image" | "long";
   /** Etiqueta corta, para el resumen. */
   label: string;
+  /** No hace falta para publicar; vacío no es un dato pendiente. */
+  optional?: boolean;
+  /** Cómo se ve en el resumen un dato opcional sin rellenar. */
+  emptyLabel?: string;
   question: string;
   help?: string;
   placeholder?: string;
@@ -130,6 +152,17 @@ export const steps: Step[] = [
     show: (draft) => (draft.capacity === null ? "" : `Hasta ${draft.capacity} personas`),
   },
   {
+    field: "bookingMode",
+    kind: "bookingMode",
+    label: "Modalidad",
+    question: "¿Cómo se reserva esta experiencia?",
+    help: "Puedes ofrecerla como experiencia privada completa o abierta por plazas.",
+    invalid: "Elige una modalidad de la lista.",
+    valid: (value) => !value || value in bookingModeLabel,
+    read: (draft) => draft.bookingMode,
+    show: (draft) => bookingModeLabel[draft.bookingMode],
+  },
+  {
     field: "price",
     kind: "price",
     label: "Precio",
@@ -156,6 +189,21 @@ export const steps: Step[] = [
     show: (draft) => (draft.serviceAt ? serviceDate.format(new Date(draft.serviceAt)) : ""),
   },
   {
+    field: "imageUrl",
+    kind: "image",
+    label: "Imagen",
+    optional: true,
+    emptyLabel: "Sin imagen propia: se ve la de su categoría",
+    question: "¿Tienes una foto del vehículo?",
+    help: "Es opcional. Pega la dirección de una foto publicada en internet. Si no pones ninguna, se verá la imagen de su categoría.",
+    placeholder: "https://",
+    invalid:
+      "Escribe una dirección que empiece por https://, por ejemplo https://fotos.ejemplo.com/velero.jpg.",
+    valid: (value) => !value.trim() || isSafeImageUrl(value.trim()),
+    read: (draft) => draft.imageUrl ?? "",
+    show: (draft) => (draft.imageUrl ? "Imagen propia" : ""),
+  },
+  {
     field: "description",
     kind: "long",
     label: "Descripción",
@@ -173,15 +221,19 @@ const errorField: Record<string, Step["field"]> = {
   invalid_vehicle: "vehicle",
   invalid_location: "location",
   invalid_capacity: "capacity",
+  invalid_booking_mode: "bookingMode",
   invalid_price: "price",
   invalid_service_at: "serviceAt",
   service_at_in_past: "serviceAt",
+  invalid_image_url: "imageUrl",
   invalid_description: "description",
 };
 
 /** Texto del campo → cuerpo de la petición. Vacío no se envía: el borrador puede estar incompleto. */
 function payload(step: Step, value: string) {
   const text = value.trim();
+  // Vaciar la imagen la quita: el anuncio vuelve a la de su categoría.
+  if (step.kind === "image") return { imageUrl: text || null };
   if (!text) return {};
   if (step.kind === "number") return { [step.field]: Number(text) };
   if (step.kind === "price") return { price: parsePrice(text) ?? undefined };
@@ -208,6 +260,9 @@ const withdrawn: Problem = {
 // cambiarlo hasta terminarla (US-016), aunque ya haya caducado.
 const endOfferFirst =
   "Termina antes la oferta especial de este anuncio, en «Lanzar una oferta», para cambiar el precio.";
+
+const bookingModeLocked =
+  "Deja la modalidad como estaba: este anuncio ya tiene reservas pendientes o confirmadas.";
 
 const listingChanged: Problem = {
   title: "El anuncio ha cambiado mientras guardabas",
@@ -243,7 +298,7 @@ export function DraftStep({
 
   const save = async (next: string, exit: boolean) => {
     setProblem(null);
-    if (published && !next.trim()) {
+    if (published && !step.optional && !next.trim()) {
       setError(cantBeEmpty);
       document.getElementById(inputId)?.focus();
       return;
@@ -284,6 +339,7 @@ export function DraftStep({
         const { error: code } = await res.json();
         if (code === "already_withdrawn") return setProblem(withdrawn);
         if (code === "offer_active") return setError(endOfferFirst);
+        if (code === "booking_mode_locked") return setError(bookingModeLocked);
         if (code === "listing_changed") return setProblem(listingChanged);
       }
       setProblem(saveFailed);
@@ -339,6 +395,21 @@ export function DraftStep({
             void save(next, false);
           }}
         />
+      ) : step.kind === "bookingMode" ? (
+        <ChoiceCards
+          label={step.question}
+          className="sm:grid-cols-2"
+          options={(Object.keys(bookingModeLabel) as BookingMode[]).map((mode) => ({
+            value: mode,
+            label: bookingModeLabel[mode],
+            icon: bookingModeIcon[mode],
+          }))}
+          value={value || "private"}
+          onChange={(next) => {
+            setValue(next);
+            void save(next, false);
+          }}
+        />
       ) : step.kind === "long" ? (
         <TextArea
           id={inputId}
@@ -350,6 +421,25 @@ export function DraftStep({
           error={error}
           autoFocus
         />
+      ) : step.kind === "image" ? (
+        <div className="flex flex-col gap-4">
+          <TextInput
+            id={inputId}
+            label={step.question}
+            className="[&>label]:sr-only"
+            type="url"
+            inputMode="url"
+            autoComplete="off"
+            placeholder={step.placeholder}
+            value={value}
+            onChange={change}
+            error={error}
+            autoFocus
+          />
+          {draft?.category && (
+            <ImagePreview category={draft.category} title={draft.title} value={value} />
+          )}
+        </div>
       ) : step.kind === "datetime" ? (
         <TextInput
           id={inputId}
@@ -407,5 +497,35 @@ export function DraftStep({
         )}
       </div>
     </form>
+  );
+}
+
+/** Cómo se verá la foto en el catálogo: la escrita si es válida y, si no, la de su categoría. */
+function ImagePreview({
+  category,
+  title,
+  value,
+}: {
+  category: ListingCategory;
+  title: string;
+  value: string;
+}) {
+  const url = value.trim();
+  const own = url !== "" && isSafeImageUrl(url);
+  const fallback = categoryImage(category);
+  return (
+    <div className="flex w-full max-w-xs flex-col gap-2">
+      <Text variant="caption" tone="muted">
+        {own ? "Vista previa" : "Vista previa: imagen de su categoría"}
+      </Text>
+      <ListingPhoto
+        category={category}
+        image={{
+          src: own ? url : fallback,
+          alt: `${categoryLabel[category]}: ${title}`,
+          fallbackSrc: fallback,
+        }}
+      />
+    </div>
   );
 }
