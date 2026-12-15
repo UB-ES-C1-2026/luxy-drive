@@ -167,9 +167,9 @@ test("US-023 · C4 · A 375 px cliente y proveedor leen y responden sin desplaza
     const page = await actor.context.newPage();
     await page.setViewportSize(MOBILE);
     const items = await open(page, listing.title);
+    // count() no espera: primero se espera a que la conversación se pinte.
+    await expect(items.first(), `${who}: ve la conversación`).toBeVisible();
     const before = await items.count();
-    expect(before, `${who}: ve la conversación`).toBeGreaterThan(0);
-    await expect(items.first()).toBeVisible();
     await expectWithinWidth(items.first(), MOBILE.width, `${who}: el primer mensaje`);
 
     // El campo de respuesta se alcanza y se usa.

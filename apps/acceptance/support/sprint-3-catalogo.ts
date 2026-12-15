@@ -302,12 +302,24 @@ type Fixtures = {
 
 // ISSUE #150: GET /api/experiences/:id/suggestions, hasta 3 experiencias disponibles sin :id,
 // también si :id ya no está disponible (410).
-// SUPUESTO: responde una lista de resúmenes como los del catálogo.
+// PR #188: responde una lista de resúmenes como los del catálogo, primero la misma categoría y
+// después la fecha de servicio más cercana.
 export const suggestionsPath = (experienceId: number) =>
   `/api/experiences/${experienceId}/suggestions`;
 // CRITERIO: sección "También te puede interesar" con hasta 3 experiencias.
 export const SUGGESTIONS_SECTION = "También te puede interesar";
 export const MAX_SUGGESTIONS = 3;
+
+/**
+ * Una fecha de servicio solo de este test: un minuto al azar dentro de un año, a partir de dentro
+ * de un año. Las sugerencias prefieren la fecha más cercana; con todos los anuncios de un test en
+ * la misma fecha, las sugerencias son los suyos y no los de otros tests que, en paralelo y sobre
+ * el mismo entorno, reservan o retiran sus anuncios.
+ */
+export function isolatedServiceAt() {
+  const minutesInYear = 365 * 24 * 60;
+  return madridLocal(inDays(365 + Math.floor(Math.random() * minutesInYear) / (24 * 60)));
+}
 // Pantalla de no disponible y salida al catálogo: los textos que ya usa /experiencias/$id. El
 // criterio nuevo de US-029 C2 ya no pide volver al catálogo; CATALOG_LINK se conserva.
 export const NOT_AVAILABLE_TITLE = "Esta experiencia ya no está disponible";

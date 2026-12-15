@@ -1,6 +1,7 @@
 import {
   expect,
   expectNoHorizontalScroll,
+  isolatedServiceAt,
   MAX_SUGGESTIONS,
   MOBILE,
   NOT_AVAILABLE_TITLE,
@@ -18,10 +19,10 @@ test("US-029 · C1 · El detalle muestra «También te puede interesar» con has
   visitor,
 }) => {
   const provider = await signUp("provider");
-  // Otras experiencias de la misma categoría: siempre hay algo que sugerir.
-  const current = await provider.publishListing();
-  await provider.publishListing();
-  await provider.publishListing();
+  // Tres experiencias más de la misma categoría y fecha: las sugerencias son estas.
+  const serviceAt = isolatedServiceAt();
+  const current = await provider.publishListing({ serviceAt });
+  for (let i = 0; i < MAX_SUGGESTIONS; i++) await provider.publishListing({ serviceAt });
 
   const ids = await suggestionIds(visitor, current.id);
   expect(ids.length, "hay sugerencias").toBeGreaterThan(0);
@@ -31,9 +32,9 @@ test("US-029 · C1 · El detalle muestra «También te puede interesar» con has
   for (const id of ids) expect(available, `la sugerencia ${id} está disponible`).toContain(id);
 
   const page = await visitor.context.newPage();
-  await page.goto(`/experiencias/${current.id}`);
   const section = page.getByRole("region", { name: SUGGESTIONS_SECTION });
   const cards = section.getByRole("article");
+  await page.goto(`/experiencias/${current.id}`);
   await expect(cards, "una tarjeta por sugerencia").toHaveCount(ids.length);
   for (const id of ids) {
     await expect(
@@ -54,9 +55,10 @@ test("US-029 · C2 · Desde una experiencia retirada o reservada se ve el aviso 
 }) => {
   const provider = await signUp("provider");
   const client = await signUp("client");
-  const withdrawn = await provider.publishListing();
-  const reserved = await provider.publishListing();
-  await provider.publishListing();
+  const serviceAt = isolatedServiceAt();
+  const withdrawn = await provider.publishListing({ serviceAt });
+  const reserved = await provider.publishListing({ serviceAt });
+  for (let i = 0; i < MAX_SUGGESTIONS; i++) await provider.publishListing({ serviceAt });
 
   const withdrawing = await provider.post(`/api/provider/experiences/${withdrawn.id}/withdraw`);
   expect(withdrawing.status(), "retirar el anuncio").toBe(200);
@@ -132,9 +134,9 @@ test("US-029 · C4 · A 375 px las tarjetas sugeridas caben sin scroll horizonta
   visitor,
 }) => {
   const provider = await signUp("provider");
-  const current = await provider.publishListing();
-  await provider.publishListing();
-  await provider.publishListing();
+  const serviceAt = isolatedServiceAt();
+  const current = await provider.publishListing({ serviceAt });
+  for (let i = 0; i < MAX_SUGGESTIONS; i++) await provider.publishListing({ serviceAt });
 
   const ids = await suggestionIds(visitor, current.id);
   expect(ids.length, "hay sugerencias").toBeGreaterThan(0);
