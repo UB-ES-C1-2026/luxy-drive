@@ -286,6 +286,26 @@ it("lists reports for an admin, pending first", async () => {
   ]);
 });
 
+it("rolls back hiding the listing if resolving reports fails", async () => {
+  const admin = await createAdmin("admin@example.com");
+  const id = await reportId();
+  await env.DB.prepare(
+    "CREATE TRIGGER fail_resolution BEFORE UPDATE ON reports BEGIN SELECT RAISE(ABORT, 'failed'); END",
+  ).run();
+  try {
+    const response = await resolve(id, { status: "hidden", reason: "Fotos engañosas" }, admin);
+    expect(response.status).toBe(500);
+    const row = await env.DB.prepare(
+      "SELECT reports.status, experiences.hidden_at FROM reports JOIN experiences ON experiences.id = reports.experience_id WHERE reports.id = ?",
+    )
+      .bind(id)
+      .first();
+    expect(row).toEqual({ status: "pending", hidden_at: null });
+  } finally {
+    await env.DB.prepare("DROP TRIGGER fail_resolution").run();
+  }
+});
+
 it("hides the listing with a reason and resolves every pending report about it", async () => {
   const admin = await createAdmin("admin@example.com");
   const first = await reportId();

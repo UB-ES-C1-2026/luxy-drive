@@ -145,36 +145,38 @@ export const adminReports = new Hono<AuthEnv>()
       }
       const now = Math.floor(Date.now() / 1000);
       try {
-        // Only a pending report changes, so two admins resolving it at once cannot both win.
-        const resolved = await c.env.DB.prepare(
-          `UPDATE reports SET status = ?, resolved_at = ?
-           WHERE id = ? AND status = 'pending'
-           RETURNING experience_id`,
-        )
-          .bind(status, now, id)
-          .first<{ experience_id: number }>();
-
-        if (!resolved) {
-          const existing = await c.env.DB.prepare("SELECT 1 FROM reports WHERE id = ?")
-            .bind(id)
-            .first();
+        const db = c.env.DB;
+        const pendingListing =
+          "SELECT experience_id FROM reports WHERE id = ? AND status = 'pending'";
+        const statements =
+          status === "hidden"
+            ? [
+                db
+                  .prepare(
+                    `UPDATE experiences SET hidden_at = ?, hidden_reason = ?
+                 WHERE id = (${pendingListing}) AND hidden_at IS NULL`,
+                  )
+                  .bind(now, reason, id),
+                db
+                  .prepare(
+                    `UPDATE reports SET status = 'hidden', resolved_at = ?
+                 WHERE experience_id = (${pendingListing}) AND status = 'pending'
+                   AND EXISTS (SELECT 1 FROM experiences WHERE id = reports.experience_id AND hidden_at IS NOT NULL)`,
+                  )
+                  .bind(now, id),
+              ]
+            : [
+                db
+                  .prepare(
+                    "UPDATE reports SET status = 'dismissed', resolved_at = ? WHERE id = ? AND status = 'pending'",
+                  )
+                  .bind(now, id),
+              ];
+        const results = await db.batch(statements);
+        if (!results.at(-1)?.meta.changes) {
+          const existing = await db.prepare("SELECT 1 FROM reports WHERE id = ?").bind(id).first();
           if (!existing) return c.json({ error: "not_found" } as const, 404);
           return c.json({ error: "already_resolved" } as const, 409);
-        }
-
-        if (status === "hidden") {
-          // A listing hidden earlier keeps its first reason. Hiding it resolves every other
-          // pending report about it as well.
-          await c.env.DB.batch([
-            c.env.DB.prepare(
-              `UPDATE experiences SET hidden_at = ?, hidden_reason = ?
-               WHERE id = ? AND hidden_at IS NULL`,
-            ).bind(now, reason, resolved.experience_id),
-            c.env.DB.prepare(
-              `UPDATE reports SET status = 'hidden', resolved_at = ?
-               WHERE experience_id = ? AND status = 'pending'`,
-            ).bind(now, resolved.experience_id),
-          ]);
         }
 
         const updated = await c.env.DB.prepare(`${REPORT_SELECT} WHERE reports.id = ?`)
