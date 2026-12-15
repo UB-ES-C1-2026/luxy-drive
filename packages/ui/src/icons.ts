@@ -14,6 +14,8 @@ export {
   CircleAlert,
   CircleCheck,
   CreditCard,
+  EyeOff,
+  Flag,
   Globe,
   Heart,
   Landmark,

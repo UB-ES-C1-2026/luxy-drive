@@ -42,6 +42,7 @@ import { client } from "../api";
 import { ensureFavoritesLoaded, useFavorites } from "../favorites";
 import { listingImage } from "../listing-image";
 import { splitPrice } from "../price";
+import { ReportListing } from "../report-listing";
 import { RequestReservation } from "../request-reservation";
 import { seatsLeftLabel } from "../shared-seats";
 
@@ -299,6 +300,7 @@ function ExperienceDetail() {
             <Text tone="body">{experience.description}</Text>
           </section>
           <ReviewsSection reviews={result.reviews} />
+          <ReportListing experienceId={experience.id} />
         </div>
       </div>
       <SuggestedExperiences suggestions={suggestions} />
