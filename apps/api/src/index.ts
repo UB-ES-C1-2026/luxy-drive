@@ -1,6 +1,5 @@
 import { Hono } from "hono";
 import type { Bindings } from "./env";
-import { adminReports } from "./routes/admin-reports";
 import { adminProviderVerifications } from "./routes/admin-verifications";
 import { auth } from "./routes/auth";
 import { experiences } from "./routes/experiences";
@@ -12,7 +11,7 @@ import { provider } from "./routes/provider";
 import { providerReservations } from "./routes/provider-reservations";
 import { providerVerification } from "./routes/provider-verification";
 import { providers } from "./routes/providers";
-import { experienceReports } from "./routes/reports";
+import { adminReports, experienceReports } from "./routes/reports";
 import { reservationMessages } from "./routes/reservation-messages";
 import { reservations } from "./routes/reservations";
 import { reviews } from "./routes/reviews";
@@ -20,11 +19,11 @@ import { reviews } from "./routes/reviews";
 const app = new Hono<{ Bindings: Bindings }>().basePath("/api");
 
 const routes = app
-  .route("/admin/reports", adminReports)
   .route("/admin/verifications/providers", adminProviderVerifications)
   .route("/auth", auth)
   .route("/experiences", experiences)
   .route("/experiences", experienceReports)
+  .route("/admin/reports", adminReports)
   .route("/favorites", favorites)
   .route("/invitations", invitations)
   .route("/offers", offers)
