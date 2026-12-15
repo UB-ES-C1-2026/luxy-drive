@@ -8,6 +8,7 @@ import {
   Notice,
   Skeleton,
   Text,
+  VerifiedBadge,
 } from "@luxydrive/ui";
 import {
   createFileRoute,
@@ -116,6 +117,13 @@ function ProviderRequests() {
                   {request.experienceTitle}
                 </Heading>
                 <Text className="break-words">Solicitante: {request.clientName}</Text>
+                {request.clientVerified ? (
+                  <VerifiedBadge>Identidad verificada</VerifiedBadge>
+                ) : (
+                  <Text variant="caption-sm" tone="muted">
+                    Identidad sin verificar
+                  </Text>
+                )}
                 <Text tone="muted" variant="body-sm">
                   <time dateTime={request.serviceAt}>
                     {formatReservationDate(request.serviceAt)}

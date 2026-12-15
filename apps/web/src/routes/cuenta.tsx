@@ -15,6 +15,7 @@ import { createFileRoute, createLink, Link, redirect, useNavigate } from "@tanst
 import { type ReactNode, useState } from "react";
 import { AccountNav } from "../account-nav";
 import { clearFavorites } from "../favorites";
+import { IdentityVerification } from "../identity-verification";
 import { MyFavorites } from "../my-favorites";
 import { MyNotifications } from "../my-notifications";
 import { MyReservations } from "../my-reservations";
@@ -92,6 +93,8 @@ function Account() {
       </div>
       {user.role === "client" && (
         <>
+          <IdentityVerification key={`identity-${user.id}`} />
+          <Divider />
           <MyNotifications key={`avisos-${user.id}`} />
           <MyReservations key={`reservations-${user.id}`} />
           <Divider />
