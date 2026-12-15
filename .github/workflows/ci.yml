@@ -21,7 +21,15 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm build
-      - run: pnpm test
+      # Los mismos tests que `pnpm test`, midiendo coverage; falla si la API baja de su umbral.
+      - run: pnpm coverage
+      - name: Resumen de coverage
+        if: ${{ !cancelled() }}
+        run: node scripts/coverage-summary.mjs
+      - name: Trazabilidad criterios → tests de aceptación
+        run: |
+          node --test scripts/acceptance-traceability.test.mjs
+          pnpm traceability
 
   # TR-013: una migración ya aplicada no se edita (D1 las registra solo por nombre).
   migrations:
