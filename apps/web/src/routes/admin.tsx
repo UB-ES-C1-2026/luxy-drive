@@ -22,8 +22,8 @@ import { createFileRoute, createLink, Link, redirect, useRouter } from "@tanstac
 import type { InferResponseType } from "hono/client";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { AccountNav } from "../account-nav";
-import { AdminReports } from "../admin-reports";
 import { client } from "../api";
+import { AdminReports } from "../report-moderation";
 import { formatReservationDate } from "../reservation";
 import { loadSession, setSessionUser, useSessionUser } from "../session";
 
