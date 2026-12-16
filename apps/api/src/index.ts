@@ -21,6 +21,12 @@ import { reviews } from "./routes/reviews";
 const app = new Hono<{ Bindings: Bindings }>().basePath("/api");
 
 const routes = app
+  // Every answer depends on live data or on the session. Without this, Chrome keeps a 410
+  // with no expiry, and a listing that becomes available again still shows as unavailable.
+  .use(async (c, next) => {
+    await next();
+    c.header("Cache-Control", "no-store");
+  })
   .route("/admin/verifications/clients", adminClientVerifications)
   .route("/admin/verifications/providers", adminProviderVerifications)
   .route("/auth", auth)
