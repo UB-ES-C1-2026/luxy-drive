@@ -40,15 +40,16 @@ test("US-011 · C2 · Un precio negativo o una fecha pasada no se aceptan y se e
   expect(past.status()).toBe(400);
   expect(await past.json()).toEqual({ error: "service_at_in_past" });
 
-  // Pasos 6 (precio) y 7 (fecha y hora) del asistente del borrador.
+  // Pasos 7 (precio) y 8 (fecha y hora) del asistente del borrador: desde US-028 el paso 6 es
+  // la modalidad (experiencia completa o por plazas).
   const page = await provider.context.newPage();
-  await page.goto(`/proveedor/anuncios/${draft.id}?paso=6`);
+  await page.goto(`/proveedor/anuncios/${draft.id}?paso=7`);
   const price = page.getByLabel("¿Cuánto cuesta la experiencia completa?");
   await price.fill("-100");
   await page.getByRole("button", { name: "Siguiente" }).click();
   await expect(price).toHaveAccessibleDescription(/Escribe un precio en euros de 0 o más/);
 
-  await page.goto(`/proveedor/anuncios/${draft.id}?paso=7`);
+  await page.goto(`/proveedor/anuncios/${draft.id}?paso=8`);
   const date = page.getByLabel("¿Qué día y a qué hora es?");
   await date.fill(madridLocal(inDays(-1)));
   await page.getByRole("button", { name: "Siguiente" }).click();
