@@ -1,5 +1,6 @@
 import {
   ACCOUNT_PAGE,
+  ALREADY_PENDING,
   accountId,
   adminClientVerificationPath,
   CLIENT_UNVERIFIED_TEXT,
@@ -24,7 +25,6 @@ import {
   SEND_IDENTITY_BUTTON,
   test,
   UNAUTHORIZED,
-  VERIFICATION_EXISTS,
   VERIFIED_TEXT,
 } from "../support/sprint-3-admin";
 
@@ -46,7 +46,7 @@ test("US-031 · C1 · El cliente envía su verificación, queda pendiente y no p
 
   const again = await client.post(CLIENT_VERIFICATION_PATH, clientVerificationData());
   expect(again.status(), "segunda solicitud con una pendiente").toBe(409);
-  expect(await again.json()).toEqual(VERIFICATION_EXISTS);
+  expect(await again.json()).toEqual(ALREADY_PENDING);
   expect((await ownVerification(client, CLIENT_VERIFICATION_PATH)).status, "sigue pendiente").toBe(
     "pending",
   );

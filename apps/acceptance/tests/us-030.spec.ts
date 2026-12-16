@@ -8,8 +8,8 @@ import {
   expect,
   FORBIDDEN,
   HIDDEN_DETAIL_STATUSES,
-  HIDE_ACTION,
   HIDE_BUTTON,
+  HIDE_STATUS,
   INVALID_REASON,
   MODERATION_REASON_ERROR,
   MODERATION_REASON_LABEL,
@@ -80,7 +80,7 @@ test("US-030 · C2 · El administrador oculta el anuncio con un motivo: sale de 
 
   const admin = await adminActor();
   const hide = await admin.patch(adminReportPath(created.id), {
-    action: HIDE_ACTION,
+    status: HIDE_STATUS,
     reason: MODERATION_REASON,
   });
   expect(hide.status(), "ocultar con motivo").toBe(200);
@@ -97,7 +97,7 @@ test("US-030 · C2 · El administrador oculta el anuncio con un motivo: sale de 
     "motivo junto a la acción",
   ).toMatchObject({
     status: "hidden",
-    moderationReason: MODERATION_REASON,
+    hiddenReason: MODERATION_REASON,
   });
 });
 
@@ -112,7 +112,7 @@ test("US-030 · C3 · Sin motivo de moderación no se oculta y se pide el motivo
   const created = await report(client, listing.id, REPORT_REASON);
 
   const admin = await adminActor();
-  for (const body of [{ action: HIDE_ACTION }, { action: HIDE_ACTION, reason: "   " }]) {
+  for (const body of [{ status: HIDE_STATUS }, { status: HIDE_STATUS, reason: "   " }]) {
     const res = await admin.patch(adminReportPath(created.id), body);
     expect(res.status(), `ocultar con ${JSON.stringify(body)}`).toBe(400);
     expect(await res.json()).toEqual(INVALID_REASON);
@@ -158,7 +158,7 @@ test("US-030 · C4 · Cliente, proveedor o visitante no acceden a la moderación
     expect(list.status(), `${who} consulta las denuncias`).toBe(status);
     expect(await list.json()).toEqual(error);
     const hide = await actor.patch(adminReportPath(created.id), {
-      action: HIDE_ACTION,
+      status: HIDE_STATUS,
       reason: MODERATION_REASON,
     });
     expect(hide.status(), `${who} oculta el anuncio`).toBe(status);
