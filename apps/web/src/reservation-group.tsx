@@ -27,6 +27,12 @@ export function remainingSlotsLabel(count: number): string {
   return count === 1 ? "1 plaza libre para invitar" : `${count} plazas libres para invitar`;
 }
 
+/** La parte de quien organiza cuando el total no se reparte exacto a céntimos, o `null`. */
+export function organizerShareLabel(pricePerPerson: number, organizerPrice: number): string | null {
+  if (organizerPrice === pricePerPerson) return null;
+  return `Tu parte: ${formatPriceCents(organizerPrice)}, para que la suma sea exactamente el total.`;
+}
+
 export function inviteErrorMessage(code: string): string {
   switch (code) {
     case "capacity_exceeded":
@@ -161,6 +167,7 @@ export function ReservationGroup({ reservationId }: { reservationId: number }) {
   }
 
   const { group } = state;
+  const organizerShare = organizerShareLabel(group.pricePerPerson, group.organizerPrice);
 
   return (
     <div className="flex min-w-0 flex-col gap-3">
@@ -169,6 +176,7 @@ export function ReservationGroup({ reservationId }: { reservationId: number }) {
           <strong>{participantsLabel(group.participants)}</strong> ·{" "}
           <strong>{formatPriceCents(group.pricePerPerson)}</strong> por persona
         </Text>
+        {organizerShare && <Text variant="body-sm">{organizerShare}</Text>}
         <Text variant="caption-sm" tone="muted">
           {remainingSlotsLabel(group.remainingSlots)} · Capacidad máxima: {group.capacity}
         </Text>
