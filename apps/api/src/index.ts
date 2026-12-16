@@ -13,6 +13,7 @@ import { provider } from "./routes/provider";
 import { providerReservations } from "./routes/provider-reservations";
 import { providerVerification } from "./routes/provider-verification";
 import { providers } from "./routes/providers";
+import { adminReports, experienceReports } from "./routes/reports";
 import { reservationMessages } from "./routes/reservation-messages";
 import { reservations } from "./routes/reservations";
 import { reviews } from "./routes/reviews";
@@ -24,6 +25,8 @@ const routes = app
   .route("/admin/verifications/providers", adminProviderVerifications)
   .route("/auth", auth)
   .route("/experiences", experiences)
+  .route("/experiences", experienceReports)
+  .route("/admin/reports", adminReports)
   .route("/favorites", favorites)
   .route("/invitations", invitations)
   .route("/offers", offers)

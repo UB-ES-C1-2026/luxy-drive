@@ -185,7 +185,8 @@ export const experiences = new Hono<{ Bindings: Bindings }>()
       const { id } = c.req.valid("param");
       const now = Math.floor(Date.now() / 1000);
       try {
-        // Unpublished rows are drafts: they answer as if they did not exist.
+        // Unpublished rows are drafts, and hidden ones were taken down by an admin
+        // (US-030): both answer as if they did not exist.
         const row = await c.env.DB.prepare(
           `SELECT experiences.id, experiences.title, experiences.description,
                   experiences.category, experiences.vehicle, experiences.location,
@@ -196,7 +197,7 @@ export const experiences = new Hono<{ Bindings: Bindings }>()
                   ${AVAILABLE} AS available
            FROM experiences
            LEFT JOIN provider_verifications ON provider_verifications.user_id = experiences.provider_id
-           WHERE experiences.id = ? AND experiences.published = 1`,
+           WHERE experiences.id = ? AND experiences.published = 1 AND experiences.hidden_at IS NULL`,
         )
           .bind(now, now, id)
           .first<ExperienceDetailRow>();
@@ -229,7 +230,7 @@ export const experiences = new Hono<{ Bindings: Bindings }>()
       const { id } = c.req.valid("param");
       try {
         const listing = await c.env.DB.prepare(
-          "SELECT 1 FROM experiences WHERE id = ? AND published = 1",
+          "SELECT 1 FROM experiences WHERE id = ? AND published = 1 AND hidden_at IS NULL",
         )
           .bind(id)
           .first();

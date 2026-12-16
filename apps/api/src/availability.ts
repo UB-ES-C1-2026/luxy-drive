@@ -1,9 +1,10 @@
 // "Available" as defined in US-001 (published, active offer, future service) plus SP-003
 // and US-028: private listings must have no confirmed reservation, while shared listings
-// remain available while confirmed seats stay strictly below capacity. Bind the current
-// Unix time twice, in this order.
+// remain available while confirmed seats stay strictly below capacity. Since US-030, an
+// admin has not hidden it either. Bind the current Unix time twice, in this order.
 export const AVAILABLE = `(experiences.published = 1 AND experiences.offer_active = 1
   AND experiences.offer_expires_at > ? AND experiences.service_at > ?
+  AND experiences.hidden_at IS NULL
   AND (
     (experiences.booking_mode = 'private' AND NOT EXISTS (
       SELECT 1 FROM reservations

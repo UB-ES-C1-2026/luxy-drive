@@ -88,6 +88,7 @@ const requestBody = z.object({
 
 type ListingForReservation = {
   published: 0 | 1;
+  hidden_at: number | null;
   booking_mode: "private" | "shared";
   capacity: number | null;
   price_cents: number | null;
@@ -140,7 +141,7 @@ export const reservations = new Hono<AuthEnv>()
       const now = Math.floor(Date.now() / 1000);
       try {
         const listing = await c.env.DB.prepare(
-          `SELECT published, booking_mode, capacity, price_cents,
+          `SELECT published, hidden_at, booking_mode, capacity, price_cents,
                   ${AVAILABLE} AS available,
                   ${AVAILABLE_SEATS_SQL} AS available_seats
            FROM experiences WHERE id = ?`,
@@ -148,8 +149,11 @@ export const reservations = new Hono<AuthEnv>()
           .bind(now, now, experienceId)
           .first<ListingForReservation>();
 
-        // Drafts answer as if they did not exist, like the public detail.
-        if (listing?.published !== 1) return c.json({ error: "not_found" } as const, 404);
+        // Drafts and hidden listings (US-030) answer as if they did not exist, like the
+        // public detail.
+        if (listing?.published !== 1 || listing.hidden_at !== null) {
+          return c.json({ error: "not_found" } as const, 404);
+        }
         if (listing.available !== 1) return c.json({ error: "not_available" } as const, 410);
 
         const requestedSeats = seats ?? 1;
@@ -178,11 +182,16 @@ export const reservations = new Hono<AuthEnv>()
 
         if (!created) {
           const refreshed = await c.env.DB.prepare(
-            `SELECT ${AVAILABLE} AS available FROM experiences WHERE id = ?`,
+            `SELECT published, hidden_at, ${AVAILABLE} AS available FROM experiences WHERE id = ?`,
           )
             .bind(now, now, experienceId)
-            .first<{ available: 0 | 1 }>();
-          if (refreshed?.available !== 1) {
+            .first<{ published: 0 | 1; hidden_at: number | null; available: 0 | 1 }>();
+          // Drafts and hidden listings (US-030) answer as if they did not exist, like the
+          // public detail.
+          if (refreshed?.published !== 1 || refreshed.hidden_at !== null) {
+            return c.json({ error: "not_found" } as const, 404);
+          }
+          if (refreshed.available !== 1) {
             return c.json({ error: "not_available" } as const, 410);
           }
           return c.json({ error: "insufficient_seats" } as const, 409);

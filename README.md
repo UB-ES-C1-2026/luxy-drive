@@ -578,6 +578,49 @@ En la base de datos, `withdrawn_at` (migración `experience_withdrawn_at`, segun
 guarda cuándo se retiró; `NULL` significa que no está retirado. Desde el frontend:
 `client.api.provider.experiences[":id"].withdraw.$post({ param: { id: "1" } })`.
 
+### Denunciar y ocultar un anuncio (US-030.b)
+
+`POST /api/experiences/:id/report` con `{ "reason": "Las fotos no corresponden al vehículo." }`
+registra una denuncia para que la revise un administrador. Vale cualquier sesión (cliente o
+proveedor). La denuncia **no** oculta el anuncio por sí sola. Responde `201` con
+`{ id, experienceId, reason, status: "pending", createdAt }`. Desde el frontend:
+`client.api.experiences[":id"].report.$post({ param: { id }, json: { reason } })`.
+
+| Caso | Status | Cuerpo |
+| --- | --- | --- |
+| Sin sesión | `401` | `{ "error": "unauthorized" }` |
+| `Origin` distinto | `403` | `{ "error": "invalid_origin" }` |
+| `reason` vacío, de menos de 10 o de más de 500 caracteres | `400` | `{ "error": "invalid_reason" }` |
+| `id` no es un entero positivo | `400` | `{ "error": "invalid_id" }` |
+| No existe, es un borrador o ya está ocultado | `404` | `{ "error": "not_found" }` |
+| Ya tiene una denuncia pendiente suya de ese anuncio | `409` | `{ "error": "already_reported" }` |
+
+Un anuncio **ocultado** (`experiences.hidden_at`, con su motivo en `hidden_reason`) deja de
+estar disponible: desaparece del catálogo y de las ofertas, su detalle responde
+`404 not_found`, igual que sus valoraciones (`GET /api/experiences/:id/reviews`), no se puede
+solicitar, el proveedor no puede confirmar solicitudes y sale de los favoritos (tampoco se
+puede guardar). Las denuncias se guardan en `reports`, con el estado `pending`, `hidden` o
+`dismissed`.
+
+**Moderación, solo para `admin`** (`401` sin sesión, `403` al resto):
+
+- `GET /api/admin/reports` lista las denuncias, primero las pendientes y después de la más
+  reciente a la más antigua: `[{ id, experienceId, experienceTitle, reporterName, reason,
+  status, createdAt, resolvedAt, hiddenReason }]`.
+- `PATCH /api/admin/reports/:id` resuelve una denuncia pendiente y responde `200` con ella:
+  - `{ "status": "hidden", "reason": "Fotos engañosas" }` oculta el anuncio con ese motivo
+    (obligatorio) y da por resueltas todas sus denuncias pendientes. Si ya estaba ocultado,
+    conserva el primer motivo.
+  - `{ "status": "dismissed" }` descarta la denuncia sin tocar el anuncio.
+
+| Caso | Status | Cuerpo |
+| --- | --- | --- |
+| Ocultar sin motivo, en blanco o de más de 500 caracteres | `400` | `{ "error": "invalid_reason" }` |
+| `status` distinto de `hidden` o `dismissed` | `400` | `{ "error": "invalid_status" }` |
+| `id` no es un entero positivo | `400` | `{ "error": "invalid_id" }` |
+| La denuncia no existe | `404` | `{ "error": "not_found" }` |
+| La denuncia ya estaba resuelta | `409` | `{ "error": "already_resolved" }` |
+
 ### Ofertas especiales de un anuncio propio (US-016.b)
 
 Un proveedor rebaja un anuncio publicado propio con una oferta flash (`last_minute`) o

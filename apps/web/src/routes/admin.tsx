@@ -24,6 +24,7 @@ import { type FormEvent, type ReactNode, useState } from "react";
 import { AccountNav } from "../account-nav";
 import { AdminClientVerifications } from "../admin-client-verifications";
 import { client } from "../api";
+import { AdminReports } from "../report-moderation";
 import { formatReservationDate } from "../reservation";
 import { loadSession, setSessionUser, useSessionUser } from "../session";
 
@@ -308,6 +309,8 @@ function AdminPanel() {
           </form>
         )}
       </Dialog>
+
+      <AdminReports />
     </AdminPage>
   );
 }
