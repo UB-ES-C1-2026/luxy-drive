@@ -35,6 +35,7 @@ jobs:
       STAGING_URL: https://staging.luxydrive.workers.dev
       DEMO_PROVIDER_EMAIL: proveedor.demo@luxydrive.test
       DEMO_PROVIDER_PASSWORD: ${{ secrets.DEMO_PROVIDER_PASSWORD }}
+      DEMO_ADMIN_EMAIL: admin.demo@luxydrive.test
     steps:
       # Todas las comprobaciones van antes de tocar la base de datos.
       - name: Comprobar el secret
@@ -82,6 +83,35 @@ jobs:
               echo "El proveedor de demo ya existía y la contraseña del secret es correcta." ;;
             *)
               echo "::error::Registro del proveedor de demo: HTTP $status. No se ha tocado nada."
+              cat response.json
+              exit 1 ;;
+          esac
+
+      # El admin se registra como cliente; seed/staging.sql le da el rol de admin.
+      # Usa la misma contraseña que el proveedor de demo para no añadir otro secret.
+      - name: Cuenta del administrador de demo
+        run: |
+          set -euo pipefail
+          body=$(jq -n --arg email "$DEMO_ADMIN_EMAIL" --arg password "$DEMO_PROVIDER_PASSWORD" \
+            '{name: "Admin Demo", email: $email, password: $password}')
+          post() {
+            curl -sS -o response.json -w '%{http_code}' -X POST "$STAGING_URL/api/auth/$1" \
+              -H 'Content-Type: application/json' -H "Origin: $STAGING_URL" --data "$body"
+          }
+          status=$(post signup)
+          case "$status" in
+            201) echo "Administrador de demo creado." ;;
+            409)
+              # El correo ya existe: solo seguimos si es nuestra cuenta (cliente o ya admin).
+              status=$(post login)
+              role=$(jq -r '.role // empty' response.json 2>/dev/null || true)
+              if [ "$status" != "200" ] || { [ "$role" != "client" ] && [ "$role" != "admin" ]; }; then
+                echo "::error::$DEMO_ADMIN_EMAIL ya existe en staging pero no es la cuenta de demo (login HTTP $status, rol '${role:-?}'). No se ha tocado nada."
+                exit 1
+              fi
+              echo "El administrador de demo ya existía y la contraseña del secret es correcta." ;;
+            *)
+              echo "::error::Registro del administrador de demo: HTTP $status. No se ha tocado nada."
               cat response.json
               exit 1 ;;
           esac

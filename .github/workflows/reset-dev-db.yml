@@ -33,8 +33,13 @@ jobs:
         working-directory: apps/api
         run: |
           set -euo pipefail
+          # Hijas antes que padres: si se borra users primero, al borrar después
+          # una tabla hija con filas SQLite busca users para comprobar la clave
+          # ajena y falla con "no such table: main.users". El orden inverso de
+          # creación lo cumple mientras ninguna migración reconstruya una tabla
+          # padre después de crear sus hijas.
           tables=$(pnpm exec wrangler d1 execute DB --remote --env dev --json \
-            --command "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'" \
+            --command "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' ORDER BY rowid DESC" \
             | jq -r '.[0].results[].name')
           if [ -z "$tables" ]; then echo "No hay tablas."; exit 0; fi
           sql="PRAGMA defer_foreign_keys = on;"

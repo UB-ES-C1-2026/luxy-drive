@@ -9,6 +9,7 @@
     "dev": "node -e \"require('fs').mkdirSync('../web/dist',{recursive:true})\" && wrangler dev --port 8787",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "coverage": "vitest run --coverage",
     "types": "wrangler types --include-runtime false"
   },
   "dependencies": {
@@ -19,6 +20,7 @@
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.4.4",
     "@cloudflare/workers-types": "5.20261016.1",
+    "@vitest/coverage-istanbul": "4.1.12",
     "vitest": "4.1.12",
     "wrangler": "4.151.1"
   }

@@ -10,14 +10,14 @@ Marketplace de experiencias en vehículos de lujo (jets privados, yates y autoca
 
 ## Equipo
 
-| Persona | GitHub | Rol Scrum (Sprint 0 y 1) | Rol Scrum (Sprint 2) | Rol técnico (Sprint 0) | Rol técnico (Sprint 1) | Rol técnico (Sprint 2) |
-| --- | --- | --- | --- | --- | --- | --- |
-| Alba Cano Iglesias | `albacano` | Product Owner | — | Frontend | Backend | QA |
-| Roger Ayala | `RogerAyala` | Scrum Master | — | Backend | Frontend | DevOps |
-| Adam El Messaoudi Aarab | `mimissuri` | — | — | DevOps | Frontend | Backend |
-| Ignacio Martínez Allué | `igna-mtz` | — | Scrum Master | Backend | DevOps | Frontend |
-| Fedor Gorshkov | `fedorgor133` | — | — | Frontend | QA | Frontend |
-| Muqaddam Ahmad Mehmood Ashraf | `Aduhax16` | — | Product Owner | QA | Backend | Backend |
+| Persona | GitHub | Rol Scrum (Sprint 0 y 1) | Rol Scrum (Sprint 2) | Rol Scrum (Sprint 3) | Rol técnico (Sprint 0) | Rol técnico (Sprint 1) | Rol técnico (Sprint 2) | Rol técnico (Sprint 3) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Alba Cano Iglesias | `albacano` | Product Owner | — | — | Frontend | Backend | QA | DevOps |
+| Roger Ayala | `RogerAyala` | Scrum Master | — | — | Backend | Frontend | DevOps | QA |
+| Adam El Messaoudi Aarab | `mimissuri` | — | — | Product Owner | DevOps | Frontend | Backend | Frontend |
+| Ignacio Martínez Allué | `igna-mtz` | — | Scrum Master | — | Backend | DevOps | Frontend | Backend |
+| Fedor Gorshkov | `fedorgor133` | — | — | Scrum Master | Frontend | QA | Frontend | Backend |
+| Muqaddam Ahmad Mehmood Ashraf | `Aduhax16` | — | Product Owner | — | QA | Backend | Backend | Frontend |
 
 - **Product Owner:** escribe las user stories en Trello (con criterios de aceptación), crea las issues en GitHub y acepta lo terminado.
 - **Scrum Master:** coordina el equipo, lleva el Excel del sprint y vigila que Trello, issues y Excel cuadren.
@@ -58,6 +58,8 @@ En local, D1 se simula en `apps/api/.wrangler/`: no hace falta cuenta de Cloudfl
 | `pnpm typecheck` | TypeScript en todos los paquetes |
 | `pnpm test` | Tests (la API usa Vitest dentro del runtime de Workers) |
 | `pnpm acceptance` | Tests de aceptación con Playwright contra dev (ver [Tests de aceptación](#tests-de-aceptación-tr-009)) |
+| `pnpm coverage` | Los mismos tests midiendo coverage; falla si la API baja de su umbral (ver [Plan de QA](docs/qa/plan-qa-sprint-3.md)) |
+| `pnpm traceability` | Matriz criterio de aceptación → test, con el % de criterios cubiertos |
 | `pnpm build` | Build del front |
 | `pnpm db:new <nombre>` | Crea una migración D1 en `apps/api/migrations/` |
 
@@ -77,8 +79,10 @@ También desde Actions → **Acceptance tests** (manual, contra dev o staging): 
 - **No bloquean las PRs.** No forman parte de `pnpm test` ni de la CI: dev es un entorno compartido y un fallo allí puede venir de otra PR. Lo que bloquea sigue siendo la CI.
 - **Cada test crea sus datos** por la API (cuentas `qa-…@luxydrive.test` y anuncios `QA · …`), así que no depende del seed ni del orden, y retira sus anuncios al terminar.
 - **Nunca contra producción:** la configuración lo rechaza.
+- **Administrador de pruebas:** los criterios de moderación y verificación necesitan `ACCEPTANCE_ADMIN_EMAIL` y `ACCEPTANCE_ADMIN_PASSWORD`. En Actions, contra staging, el workflow usa el administrador de demo que crea **Seed staging** y el secret `DEMO_PROVIDER_PASSWORD`. Dev no tiene ese administrador, así que allí esos tests fallan. Con la contraseña definida no se graban trazas, porque guardarían el login.
 - **API antes que pantalla.** Si el criterio es una regla («no puede retirar el anuncio de otro»), el test llama a la API; el navegador solo se usa cuando el criterio habla de lo que ve la persona. Las variantes y los casos de error de cada endpoint siguen en `apps/api/test/`.
-- Para una historia nueva: `apps/acceptance/tests/us-0XX.spec.ts`, con los helpers de `support/actors.ts`.
+- Para una historia nueva: `apps/acceptance/tests/us-0XX.spec.ts`, con los helpers de `support/actors.ts`, y su entrada en `apps/acceptance/stories.json` (identificador, sprint, tarjeta de Trello y número de criterios).
+- **Trazabilidad:** `pnpm traceability` cruza ese inventario con los títulos de los tests y dice qué criterios no tienen test. La CI lo publica en el resumen de cada PR, y el workflow **Acceptance tests** añade el PASS/FAIL de cada criterio. Las métricas y los objetivos de QA están en el [Plan de QA](docs/qa/plan-qa-sprint-3.md).
 
 ## Estrategia de ramas
 
@@ -146,6 +150,7 @@ Una tarea solo pasa a Done cuando cumple todo esto. La [plantilla de PR](.github
 - **Nunca edites una migración ya mergeada**: crea una nueva con `pnpm db:new`.
 - En dev las migraciones de PRs se acumulan (aunque la PR se cierre). Si dev queda inconsistente: Actions → **Reset dev DB** → escribe `reset-dev`. Borra las tablas de dev, reaplica las migraciones y carga `apps/api/seed/dev.sql` si existe.
 - **Datos de demo en staging (TR-005):** Actions → **Seed staging** → escribe `seed-staging`. Primero comprueba el secret y espera a que no haya un deploy de staging en marcha; después registra por la API el proveedor de demo `proveedor.demo@luxydrive.test` (si ya existe, hace login y falla si la contraseña no es la del secret o la cuenta no es de proveedor) y, solo entonces, carga `apps/api/seed/staging.sql`: las mismas experiencias que dev (tres categorías, con ofertas activas), todas de ese proveedor, más su perfil. **Solo toca lo del proveedor de demo:** cada ejecución borra y vuelve a crear sus anuncios, y con ellos las reservas hechas sobre esos anuncios. Los anuncios, borradores y reservas de cualquier otra cuenta no cambian. Se puede repetir sin duplicar datos. La contraseña está en el secret `DEMO_PROVIDER_PASSWORD` del entorno `staging` (pídesela a DevOps). Producción nunca recibe datos de demo: el workflow solo apunta a staging.
+- **Administrador de demo (US-025):** el mismo workflow registra también `admin.demo@luxydrive.test` como cliente, con la misma contraseña del secret, y `seed/staging.sql` le da el rol de admin (`users.is_admin = 1`). En local o en dev no hay seed de usuarios: regístrate con esa cuenta y marca el admin a mano, por ejemplo en local con `pnpm --filter @luxydrive/api exec wrangler d1 execute DB --local --command "UPDATE users SET is_admin = 1 WHERE email = 'admin.demo@luxydrive.test'"`.
 
 ### Modelo mínimo de experiencias (SP-001.a)
 
@@ -278,6 +283,43 @@ y se combina con `category` y `location`. Desde el frontend:
 Una experiencia sin publicar responde como inexistente para no revelar borradores.
 "Disponible" sigue la definición del modelo, con `now` calculado una vez por petición.
 
+### Valoraciones (US-022.b)
+
+`POST /api/reviews` con `{ "reservationId": 12, "rating": 5, "comment": "Una tarde perfecta." }`
+valora una reserva del cliente de la sesión. Solo se puede valorar una reserva `confirmed`
+cuyo servicio ya ha pasado, y una sola vez. `rating` es un entero de 1 a 5 y `comment`, un
+texto de 1 a 500 caracteres (sin contar los espacios de los extremos). Responde `201` con
+`{ id, reservationId, experienceId, rating, comment, createdAt }`. Desde el frontend:
+`client.api.reviews.$post({ json: { reservationId, rating, comment } })`.
+
+| Caso | Status | Cuerpo |
+| --- | --- | --- |
+| Sin sesión | `401` | `{ "error": "unauthorized" }` |
+| Sesión de proveedor, u `Origin` distinto | `403` | `{ "error": "forbidden" }` / `{ "error": "invalid_origin" }` |
+| Reserva de otro cliente | `403` | `{ "error": "forbidden" }` |
+| Campo no válido | `400` | `invalid_reservation_id`, `invalid_rating` o `invalid_comment` |
+| La reserva no existe | `404` | `{ "error": "not_found" }` |
+| Ya está valorada | `409` | `{ "error": "already_reviewed" }` |
+| No está `confirmed` (pendiente, rechazada…) | `409` | `{ "error": "invalid_reservation_status" }` |
+| El servicio aún no ha pasado | `409` | `{ "error": "service_not_finished" }` |
+
+`GET /api/experiences/:id/reviews` es público y devuelve las valoraciones de una experiencia
+publicada, de la más reciente a la más antigua. Responde aunque la experiencia ya no esté
+disponible, porque solo se valora cuando el servicio ha pasado. Nunca dice quién la escribió.
+
+```json
+{
+  "average": 4.5,
+  "count": 2,
+  "reviews": [{ "id": 3, "rating": 4, "comment": "Muy recomendable.", "createdAt": "2026-12-13T14:00:00.000Z" }]
+}
+```
+
+`average` va redondeada a un decimal y es `null` si no hay valoraciones. Un borrador o una
+experiencia que no existe responde `404 not_found`. `GET /api/reservations` y
+`GET /api/provider/reservations` incluyen `review` (`{ rating, comment, createdAt }`), que es
+`null` mientras la reserva no está valorada. Las valoraciones se guardan en la tabla `reviews`.
+
 ### API de ofertas (JS-001.b)
 
 `GET /api/offers` devuelve `200` con las experiencias que tienen una oferta flash
@@ -344,6 +386,57 @@ inicia la sesión (cookie `luxydrive_session`) y devuelve `201` con
   y `client.api.auth.me.$get()`.
 - Las rutas privadas usan el middleware `requireUser` (`apps/api/src/auth/session.ts`), que
   responde `401` sin sesión válida o con la sesión caducada.
+
+### Verificación de identidad del cliente (US-031.b)
+
+El cliente envía sus datos identificativos y sigue su revisión. Es una demo académica: los
+datos son ficticios y no se sube ni se guarda ningún documento real. Rutas del cliente de la
+sesión:
+
+- `POST /api/client/verification` con
+  `{ "fullName": "Lucía Demo", "documentNumber": "X1234567L", "birthDate": "1990-05-17" }`
+  envía la solicitud, que queda `pending`. Se puede volver a enviar tras un rechazo.
+- `GET /api/client/verification` devuelve el estado actual.
+
+Las dos responden con `{ status, reason, submittedAt, resolvedAt }` y nunca devuelven los
+datos enviados. `status` es `unverified` (sin solicitud), `pending`, `verified` o
+`rejected`, y `reason` es el motivo del rechazo. Desde el frontend:
+`client.api.client.verification.$get()` y
+`client.api.client.verification.$post({ json: { fullName, documentNumber, birthDate } })`.
+
+| Caso | Status | Cuerpo |
+| --- | --- | --- |
+| Solicitud enviada | `201` | El estado, con `status: "pending"` |
+| Sin sesión | `401` | `{ "error": "unauthorized" }` |
+| Sesión de proveedor, u `Origin` distinto | `403` | `{ "error": "forbidden" }` / `{ "error": "invalid_origin" }` |
+| `fullName` vacío o de menos de 3 caracteres | `400` | `{ "error": "invalid_full_name" }` |
+| `documentNumber` no tiene de 5 a 20 letras, números o guiones | `400` | `{ "error": "invalid_document_number" }` |
+| `birthDate` no es una fecha pasada `AAAA-MM-DD` | `400` | `{ "error": "invalid_birth_date" }` |
+| Ya hay una solicitud pendiente | `409` | `{ "error": "already_pending" }` |
+| Ya está verificado | `409` | `{ "error": "already_verified" }` |
+
+`GET /api/provider/reservations` incluye `clientVerified`: `true` solo si la identidad del
+cliente está `verified`. El cliente no lo ve en sus propias reservas. Se guarda en
+`client_verifications`, con una fila por cliente.
+
+**Revisión, solo para `admin`** (`401` sin sesión, `403` al resto):
+
+- `GET /api/admin/verifications/clients` lista las solicitudes, primero las pendientes y
+  después de la más reciente a la más antigua: `[{ id, name, fullName, documentNumber,
+  birthDate, status, reason, submittedAt, resolvedAt }]`. `id` es el del cliente. Es la única
+  ruta que devuelve los datos identificativos.
+- `PATCH /api/admin/verifications/clients/:id` resuelve la solicitud pendiente de ese cliente
+  y responde `200` con ella: `{ "status": "verified" }` o
+  `{ "status": "rejected", "reason": "El documento no coincide con el nombre." }`. El motivo
+  es obligatorio al rechazar, y el cliente lo ve en `GET /api/client/verification`.
+
+| Caso | Status | Cuerpo |
+| --- | --- | --- |
+| Rechazo sin motivo, en blanco o de más de 500 caracteres | `400` | `{ "error": "invalid_reason" }` |
+| `status` distinto de `verified` o `rejected` | `400` | `{ "error": "invalid_status" }` |
+| `id` no es un entero positivo | `400` | `{ "error": "invalid_id" }` |
+| El cliente no ha enviado ninguna solicitud | `404` | `{ "error": "not_found" }` |
+| La solicitud ya estaba resuelta | `409` | `{ "error": "already_resolved" }` |
 
 ### API de registro de proveedor y rutas de proveedor (US-033.b)
 
@@ -454,6 +547,7 @@ con los mismos campos y validaciones que el borrador (US-009.b y US-011.b). Ante
 | Anuncio de otro proveedor | `403` | `{ "error": "forbidden" }` (no cambia) |
 | Anuncio retirado (US-014.b) | `409` | `{ "error": "already_withdrawn" }` (no cambia) |
 | Otro precio con una oferta especial sin terminar (US-016.b) | `409` | `{ "error": "offer_active" }` (no cambia) |
+| Otro `bookingMode` con reservas pendientes o confirmadas sin anular (US-028.b) | `409` | `{ "error": "booking_mode_locked" }` (no cambia) |
 | El anuncio se retira o recibe una oferta mientras se guarda | `409` | `{ "error": "listing_changed" }` (no cambia) |
 
 Si cambia `serviceAt`, la oferta se ajusta para que siga siendo coherente: una oferta
@@ -485,6 +579,49 @@ En la base de datos, `withdrawn_at` (migración `experience_withdrawn_at`, segun
 guarda cuándo se retiró; `NULL` significa que no está retirado. Desde el frontend:
 `client.api.provider.experiences[":id"].withdraw.$post({ param: { id: "1" } })`.
 
+### Denunciar y ocultar un anuncio (US-030.b)
+
+`POST /api/experiences/:id/report` con `{ "reason": "Las fotos no corresponden al vehículo." }`
+registra una denuncia para que la revise un administrador. Vale cualquier sesión (cliente o
+proveedor). La denuncia **no** oculta el anuncio por sí sola. Responde `201` con
+`{ id, experienceId, reason, status: "pending", createdAt }`. Desde el frontend:
+`client.api.experiences[":id"].report.$post({ param: { id }, json: { reason } })`.
+
+| Caso | Status | Cuerpo |
+| --- | --- | --- |
+| Sin sesión | `401` | `{ "error": "unauthorized" }` |
+| `Origin` distinto | `403` | `{ "error": "invalid_origin" }` |
+| `reason` vacío, de menos de 10 o de más de 500 caracteres | `400` | `{ "error": "invalid_reason" }` |
+| `id` no es un entero positivo | `400` | `{ "error": "invalid_id" }` |
+| No existe, es un borrador o ya está ocultado | `404` | `{ "error": "not_found" }` |
+| Ya tiene una denuncia pendiente suya de ese anuncio | `409` | `{ "error": "already_reported" }` |
+
+Un anuncio **ocultado** (`experiences.hidden_at`, con su motivo en `hidden_reason`) deja de
+estar disponible: desaparece del catálogo y de las ofertas, su detalle responde
+`404 not_found`, igual que sus valoraciones (`GET /api/experiences/:id/reviews`), no se puede
+solicitar, el proveedor no puede confirmar solicitudes y sale de los favoritos (tampoco se
+puede guardar). Las denuncias se guardan en `reports`, con el estado `pending`, `hidden` o
+`dismissed`.
+
+**Moderación, solo para `admin`** (`401` sin sesión, `403` al resto):
+
+- `GET /api/admin/reports` lista las denuncias, primero las pendientes y después de la más
+  reciente a la más antigua: `[{ id, experienceId, experienceTitle, reporterName, reason,
+  status, createdAt, resolvedAt, hiddenReason }]`.
+- `PATCH /api/admin/reports/:id` resuelve una denuncia pendiente y responde `200` con ella:
+  - `{ "status": "hidden", "reason": "Fotos engañosas" }` oculta el anuncio con ese motivo
+    (obligatorio) y da por resueltas todas sus denuncias pendientes. Si ya estaba ocultado,
+    conserva el primer motivo.
+  - `{ "status": "dismissed" }` descarta la denuncia sin tocar el anuncio.
+
+| Caso | Status | Cuerpo |
+| --- | --- | --- |
+| Ocultar sin motivo, en blanco o de más de 500 caracteres | `400` | `{ "error": "invalid_reason" }` |
+| `status` distinto de `hidden` o `dismissed` | `400` | `{ "error": "invalid_status" }` |
+| `id` no es un entero positivo | `400` | `{ "error": "invalid_id" }` |
+| La denuncia no existe | `404` | `{ "error": "not_found" }` |
+| La denuncia ya estaba resuelta | `409` | `{ "error": "already_resolved" }` |
+
 ### Ofertas especiales de un anuncio propio (US-016.b)
 
 Un proveedor rebaja un anuncio publicado propio con una oferta flash (`last_minute`) o
@@ -515,6 +652,32 @@ responde `409 no_active_offer`.
 
 En la base de datos se reutilizan las columnas de JS-001: `offer_type`, `price_cents`
 (precio rebajado), `original_price_cents` (precio normal) y `offer_expires_at`.
+
+### Fotografía de un anuncio (US-015.b)
+
+Un anuncio puede tener una fotografía propia. `POST /api/provider/experiences` y
+`PATCH /api/provider/experiences/:id` aceptan `imageUrl`, con las mismas reglas en borrador
+y en publicado. Solo se guardan dos formas de dirección, porque el front la pone en
+`<img src>`:
+
+- `https://` con dominio y sin usuario ni contraseña: `https://images.example.com/velero.jpg`.
+- Un archivo propio de `apps/web/public/images/`: `/images/yacht.jpg`.
+
+En el `PATCH`, `imageUrl: null` quita la foto propia. Si un cambio no incluye `imageUrl`,
+la foto no cambia.
+
+`GET /api/experiences`, `GET /api/offers`, `GET /api/experiences/:id` y las rutas
+`/api/provider/experiences` devuelven `imageUrl`, que es `null` si el anuncio no tiene foto
+propia. Con `null`, o si la imagen no carga, el front muestra la imagen por defecto de su
+categoría (US-015.a).
+
+| Caso | Status | Cuerpo |
+| --- | --- | --- |
+| Dirección no segura: `http://`, `javascript:`, `data:`, `//host`, otra carpeta, `..`, vacía, con espacios o de más de 2048 caracteres | `400` | `{ "error": "invalid_image_url" }` (no cambia) |
+| Anuncio de otro proveedor | `403` | `{ "error": "forbidden" }` (no cambia) |
+
+En la base de datos, `image_url` (migración `experience_image_url`) admite `NULL`. Desde el
+frontend: `client.api.provider.experiences[":id"].$patch({ param: { id }, json: { imageUrl } })`.
 
 ## Despliegue y credenciales
 
@@ -747,6 +910,60 @@ solicitudes de otros clientes ni el email del cliente.
 | Sin sesión | `401` | `{ "error": "unauthorized" }` |
 | Sesión de proveedor | `403` | `{ "error": "forbidden" }` |
 
+### Avisos de cambio en una reserva (US-024.b)
+
+Cuando el proveedor confirma o rechaza una solicitud (US-020.b), el cliente recibe un aviso en
+su cuenta. Lo reciben también los clientes cuyas solicitudes se rechazan al confirmar otra.
+Los avisos están activados por defecto y el cliente puede desactivarlos. Mientras están
+desactivados no se genera ningún aviso. Rutas del cliente de la sesión:
+
+- `GET /api/notifications` devuelve sus avisos, del más reciente al más antiguo:
+
+  ```json
+  {
+    "unreadCount": 1,
+    "preferences": { "reservationChanges": true },
+    "notifications": [
+      {
+        "id": 4,
+        "reservationId": 12,
+        "experienceId": 7,
+        "experienceTitle": "Velero en Palma",
+        "status": "confirmed",
+        "createdAt": "2026-12-13T14:05:00.000Z",
+        "read": false
+      }
+    ]
+  }
+  ```
+
+  `createdAt` es cuándo cambió la reserva, en UTC; el front lo muestra en hora de Madrid.
+- `PATCH /api/notifications/:id/read` marca un aviso como leído y devuelve el aviso con el
+  `unreadCount` actualizado.
+- `PATCH /api/notifications/read-all` los marca todos como leídos: `{ "updated": 2, "unreadCount": 0 }`.
+- `PATCH /api/notifications/preferences` con `{ "reservationChanges": false }` desactiva
+  los avisos, y con `true` los vuelve a activar.
+
+Desde el frontend: `client.api.notifications.$get()`,
+`client.api.notifications[":id"].read.$patch({ param: { id } })`,
+`client.api.notifications["read-all"].$patch()` y
+`client.api.notifications.preferences.$patch({ json: { reservationChanges } })`.
+
+| Caso | Status | Cuerpo |
+| --- | --- | --- |
+| Sin sesión | `401` | `{ "error": "unauthorized" }` |
+| Sesión de proveedor, u `Origin` distinto | `403` | `{ "error": "forbidden" }` / `{ "error": "invalid_origin" }` |
+| Aviso de otro cliente (no cambia) | `403` | `{ "error": "forbidden" }` |
+| El aviso no existe | `404` | `{ "error": "not_found" }` |
+| `id` no es un entero positivo | `400` | `{ "error": "invalid_id" }` |
+| `reservationChanges` no es un booleano | `400` | `{ "error": "invalid_preferences" }` |
+
+En la base de datos van en `notifications`, con un aviso por reserva y estado, y en
+`notification_preferences`, donde no tener fila significa que los avisos están activados.
+Para avisar de otros cambios, como anular una reserva (US-026), se usa
+`notifyReservationChanges` (`apps/api/src/routes/notifications.ts`) en el mismo `DB.batch`
+que el cambio.
+
 ### Resolver solicitudes de reserva (US-020.b)
 
 Rutas de proveedor, con las reglas de SP-003 (#93):
@@ -773,3 +990,43 @@ Desde el frontend: `client.api.provider.reservations.$get()` y
 | Confirmar cuando la experiencia ya no está disponible | `409` | `{ "error": "not_available" }` |
 
 Rechazar una solicitud pendiente siempre está permitido.
+
+### Pagar una reserva confirmada (US-021.b)
+
+Pago **simulado** (sandbox): no hay pasarela ni cobros reales. `POST /api/reservations/:id/pay`
+con `{ "method": "test_card", "amount": 900 }` paga una reserva `confirmed` del cliente de la
+sesión. `method` es `test_card` o `test_transfer`, y `amount` debe ser exactamente el precio
+de la reserva (el que el cliente ha confirmado). Desde el frontend:
+`client.api.reservations[":id"].pay.$post({ param: { id }, json: { method, amount } })`.
+Responde `201` con la reserva, igual que en US-019.b, con su comprobante en `payment`:
+
+```json
+{
+  "id": 12,
+  "status": "confirmed",
+  "price": 900,
+  "payment": {
+    "reference": "LD-7KQ2M9XH4P",
+    "method": "test_card",
+    "paidAt": "2026-12-13T14:05:00.000Z"
+  }
+}
+```
+
+`paidAt` va en UTC; el front lo muestra en hora de Madrid. `GET /api/reservations` y
+`GET /api/provider/reservations` también devuelven `payment`, que es `null` mientras la
+reserva no está pagada. El pago se guarda en la tabla `reservation_payments`, con un único
+pago por reserva garantizado por la base de datos.
+
+| Caso | Status | Cuerpo |
+| --- | --- | --- |
+| Sin sesión | `401` | `{ "error": "unauthorized" }` |
+| Sesión de proveedor, u `Origin` distinto | `403` | `{ "error": "forbidden" }` / `{ "error": "invalid_origin" }` |
+| Reserva de otro cliente (no cambia nada) | `403` | `{ "error": "forbidden" }` |
+| `id` no es un entero positivo | `400` | `{ "error": "invalid_id" }` |
+| `method` distinto de `test_card` o `test_transfer` | `400` | `{ "error": "invalid_payment_method" }` |
+| `amount` no es un importe válido | `400` | `{ "error": "invalid_amount" }` |
+| `amount` distinto del precio de la reserva | `400` | `{ "error": "amount_mismatch" }` |
+| La reserva no existe | `404` | `{ "error": "not_found" }` |
+| Ya está pagada | `409` | `{ "error": "already_paid" }` |
+| No está `confirmed` (pendiente, rechazada…) | `409` | `{ "error": "invalid_reservation_status" }` |

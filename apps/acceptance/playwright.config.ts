@@ -13,12 +13,22 @@ export default defineConfig({
   testDir: "./tests",
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
-  reporter: process.env.CI ? [["list"], ["github"], ["html", { open: "never" }]] : "list",
+  // El informe JSON alimenta la matriz de trazabilidad (PASS/FAIL por criterio) del resumen del job.
+  reporter: process.env.CI
+    ? [
+        ["list"],
+        ["github"],
+        ["html", { open: "never" }],
+        ["json", { outputFile: "acceptance-results.json" }],
+      ]
+    : "list",
   use: {
     baseURL,
     locale: "es-ES",
     timezoneId: "Europe/Madrid",
-    trace: "retain-on-failure",
+    // La traza guarda el cuerpo de las peticiones, también el login del administrador, y en
+    // Actions se publica con el informe: con esa contraseña definida no se graba.
+    trace: process.env.ACCEPTANCE_ADMIN_PASSWORD ? "off" : "retain-on-failure",
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
 });

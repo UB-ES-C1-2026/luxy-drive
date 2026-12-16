@@ -1,12 +1,9 @@
 import { client } from "./api";
-import {
-  isReservationSummary,
-  type ReservationStatus,
-  type ReservationSummary,
-} from "./reservation";
+import { isReservationSummary, type ReservationSummary } from "./reservation";
 
-export type Decision = Exclude<ReservationStatus, "pending">;
-type ProviderReservation = ReservationSummary & { clientName: string };
+export type Decision = "confirmed" | "rejected";
+// `clientVerified` (US-031): si el cliente tiene la identidad verificada.
+type ProviderReservation = ReservationSummary & { clientName: string; clientVerified?: boolean };
 
 function isProviderReservation(value: unknown): value is ProviderReservation {
   return (

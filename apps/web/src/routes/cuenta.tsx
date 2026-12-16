@@ -3,6 +3,7 @@ import {
   Button,
   ButtonLink,
   Container,
+  Divider,
   Heading,
   Logo,
   Notice,
@@ -13,8 +14,14 @@ import {
 import { createFileRoute, createLink, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 import { AccountNav } from "../account-nav";
+import { clearFavorites } from "../favorites";
+import { IdentityVerification } from "../identity-verification";
+import { MyFavorites } from "../my-favorites";
+import { MyNotifications } from "../my-notifications";
 import { MyReservations } from "../my-reservations";
+import { ReceivedInvitations } from "../received-invitations";
 import { loadSession, logout, useSessionUser } from "../session";
+import { SiteFooter } from "../site-footer";
 
 export const Route = createFileRoute("/cuenta")({
   // Página privada: sin sesión, a iniciar sesión y de vuelta aquí.
@@ -28,7 +35,11 @@ export const Route = createFileRoute("/cuenta")({
 
 const PageButton = createLink(ButtonLink);
 
-const roleLabel = { client: "Cuenta de cliente", provider: "Cuenta de proveedor" };
+const roleLabel = {
+  client: "Cuenta de cliente",
+  provider: "Cuenta de proveedor",
+  admin: "Cuenta de administrador",
+};
 
 function Account() {
   const user = useSessionUser();
@@ -44,6 +55,7 @@ function Account() {
     setLeaving(true);
     try {
       await logout();
+      clearFavorites();
       await navigate({ to: "/experiencias" });
     } catch {
       setFailed(true);
@@ -69,7 +81,9 @@ function Account() {
       </div>
       <Text tone="body">Tu sesión está iniciada. Ya puedes explorar y reservar experiencias.</Text>
       <div className="flex flex-wrap gap-3">
-        {user.role === "provider" ? (
+        {user.role === "admin" ? (
+          <PageButton to="/admin">Ir al panel de administración</PageButton>
+        ) : user.role === "provider" ? (
           <PageButton to="/proveedor">Ir a la zona de proveedor</PageButton>
         ) : (
           <PageButton to="/experiencias">Ver experiencias</PageButton>
@@ -78,7 +92,18 @@ function Account() {
           {leaving ? "Cerrando sesión…" : "Cerrar sesión"}
         </Button>
       </div>
-      {user.role === "client" && <MyReservations key={user.id} />}
+      {user.role === "client" && (
+        <>
+          <IdentityVerification key={`identity-${user.id}`} />
+          <Divider />
+          <MyNotifications key={`avisos-${user.id}`} />
+          <MyReservations key={`reservations-${user.id}`} />
+          <Divider />
+          <MyFavorites key={`favorites-${user.id}`} />
+          <Divider />
+          <ReceivedInvitations key={`invitations-${user.id}`} />
+        </>
+      )}
     </AccountPage>
   );
 }
@@ -99,6 +124,7 @@ function AccountPage({ children }: { children: ReactNode }) {
           <Section className="flex flex-col gap-6">{children}</Section>
         </Container>
       </main>
+      <SiteFooter />
     </>
   );
 }
