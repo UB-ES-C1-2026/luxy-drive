@@ -132,8 +132,9 @@ export const UNAUTHORIZED = "unauthorized";
 
 /*
  * CRITERIO (supuestos de US-027): el coste total se divide equitativamente entre el
- * organizador y los invitados confirmados. El redondeo no está definido: los tests usan un
- * precio divisible entre 2, 3 y 4 personas para no depender de él.
+ * organizador y los invitados confirmados. Si no sale exacto a céntimos, quien organiza
+ * paga los que sobran (BUG-006, probado en apps/api/test/). Aquí el precio es divisible entre
+ * 2, 3 y 4 personas para que todas paguen lo mismo.
  */
 export const GROUP_PRICE = 1200;
 /** Parte de cada persona en céntimos, con `price` en euros. */

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { inviteErrorMessage, participantsLabel, remainingSlotsLabel } from "./reservation-group";
+import {
+  inviteErrorMessage,
+  organizerShareLabel,
+  participantsLabel,
+  remainingSlotsLabel,
+} from "./reservation-group";
 
 describe("reservation-group helpers", () => {
   it("formats participant counts in Spanish", () => {
@@ -17,5 +22,17 @@ describe("reservation-group helpers", () => {
     expect(inviteErrorMessage("capacity_exceeded")).toContain("No quedan plazas en tu grupo");
     expect(inviteErrorMessage("already_invited")).toContain("Ya has invitado a esta persona");
     expect(inviteErrorMessage("invalid_email")).toContain("correo válido");
+  });
+});
+
+describe("organizerShareLabel", () => {
+  it("dice cuánto paga quien organiza si el reparto no sale exacto", () => {
+    expect(organizerShareLabel(333.33, 333.34)?.replace(/\s/g, " ")).toBe(
+      "Tú pagas 333,34 € para que la suma sea exactamente el total.",
+    );
+  });
+
+  it("no dice nada si todas las personas pagan lo mismo", () => {
+    expect(organizerShareLabel(400, 400)).toBeNull();
   });
 });

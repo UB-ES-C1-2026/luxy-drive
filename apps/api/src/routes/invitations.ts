@@ -37,8 +37,14 @@ const inviteBody = z.object({
   email: z.string().trim().email().max(254),
 });
 
-function splitPricePerPerson(priceCents: number, participants: number) {
-  return Math.round(priceCents / participants) / 100;
+// Guests pay their share rounded down to the cent and the organizer covers the cents left, so
+// the sum is always the total and a guest's share does not depend on who joined first (BUG-006).
+function splitGroupPrice(priceCents: number, participants: number) {
+  const guestCents = Math.floor(priceCents / participants);
+  return {
+    pricePerPerson: guestCents / 100,
+    organizerPrice: (priceCents - guestCents * (participants - 1)) / 100,
+  };
 }
 
 async function isReservationActive(db: D1Database, reservationId: number) {
@@ -212,7 +218,7 @@ export const reservationInvitations = new Hono<AuthEnv>()
             totalPrice: reservation.price_cents / 100,
             currency: "EUR" as const,
             participants,
-            pricePerPerson: splitPricePerPerson(reservation.price_cents, participants),
+            ...splitGroupPrice(reservation.price_cents, participants),
             invitations: rows.map(toInvitation),
           },
           200,
@@ -264,7 +270,7 @@ export const invitations = new Hono<AuthEnv>()
             totalPrice: row.price_cents / 100,
             currency: "EUR" as const,
             participants: currentParticipants,
-            pricePerPerson: splitPricePerPerson(row.price_cents, shareDivisor),
+            pricePerPerson: splitGroupPrice(row.price_cents, shareDivisor).pricePerPerson,
             createdAt: new Date(row.created_at * 1000).toISOString(),
           };
         }),
@@ -340,7 +346,7 @@ export const invitations = new Hono<AuthEnv>()
           {
             ...toInvitation({ ...invitation, status: "accepted" }),
             participants,
-            pricePerPerson: splitPricePerPerson(invitation.price_cents, participants),
+            pricePerPerson: splitGroupPrice(invitation.price_cents, participants).pricePerPerson,
           },
           200,
         );

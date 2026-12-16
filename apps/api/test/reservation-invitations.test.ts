@@ -179,6 +179,47 @@ it("invites guests, calculates projected and confirmed per-person split, and upd
   }
 });
 
+// BUG-006: guests pay their share rounded down to the cent and the organizer covers the rest, so
+// the group always pays exactly the total.
+it.each([
+  { priceCents: 100000, guestPrice: 333.33, organizerPrice: 333.34 },
+  { priceCents: 200000, guestPrice: 666.66, organizerPrice: 666.68 },
+  { priceCents: 120000, guestPrice: 400, organizerPrice: 400 },
+])(
+  "splits $priceCents cents between 3 people without losing or adding cents",
+  async ({ priceCents, guestPrice, organizerPrice }) => {
+    const reservationId = await seedReservation({ capacity: 3, priceCents });
+    const anaInvite = (await (await invite(reservationId, "ana@example.com")).json()) as {
+      id: number;
+    };
+    const beaInvite = (await (await invite(reservationId, "bea@example.com")).json()) as {
+      id: number;
+    };
+    expect((await accept(anaInvite.id, anaCookie)).status).toBe(200);
+
+    const received = async () => {
+      const response = await SELF.fetch(`${base}/invitations`, { headers: { cookie: beaCookie } });
+      return ((await response.json()) as { pricePerPerson: number }[])[0]?.pricePerPerson;
+    };
+    // Same share before joining, in the answer to joining and afterwards.
+    expect(await received()).toBe(guestPrice);
+    const accepted = await accept(beaInvite.id, beaCookie);
+    expect(await accepted.json()).toMatchObject({ participants: 3, pricePerPerson: guestPrice });
+    expect(await received()).toBe(guestPrice);
+
+    for (const cookie of [organizerCookie, anaCookie]) {
+      const response = await SELF.fetch(`${base}/reservations/${reservationId}/group`, {
+        headers: { cookie },
+      });
+      const group = (await response.json()) as { pricePerPerson: number; organizerPrice: number };
+      expect(group).toMatchObject({ participants: 3, pricePerPerson: guestPrice, organizerPrice });
+      const paidCents =
+        Math.round(group.pricePerPerson * 100) * 2 + Math.round(group.organizerPrice * 100);
+      expect(paidCents).toBe(priceCents);
+    }
+  },
+);
+
 it("forbids uninvited users and unauthenticated requests from viewing group or accepting", async () => {
   const reservationId = await seedReservation({ capacity: 4, priceCents: 120000 });
   const anaInvite = (await (await invite(reservationId, "ana@example.com")).json()) as {
