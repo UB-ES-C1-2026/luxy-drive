@@ -32,6 +32,7 @@ import { client } from "../api";
 import { ensureFavoritesLoaded, useFavorites } from "../favorites";
 import { listingImage } from "../listing-image";
 import { seatsLeftLabel } from "../shared-seats";
+import { SiteFooter } from "../site-footer";
 
 const categories = ["jet", "yacht", "camper"] as const satisfies readonly ListingCategory[];
 
@@ -421,6 +422,7 @@ function CatalogPage({ subtitle, children }: { subtitle?: string; children: Reac
           </Section>
         </Container>
       </main>
+      <SiteFooter />
     </>
   );
 }

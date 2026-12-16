@@ -45,6 +45,7 @@ import { splitPrice } from "../price";
 import { ReportListing } from "../report-listing";
 import { RequestReservation } from "../request-reservation";
 import { seatsLeftLabel } from "../shared-seats";
+import { SiteFooter } from "../site-footer";
 
 type SuggestedExperience = InferResponseType<
   (typeof client.api.experiences)[":id"]["suggestions"]["$get"],
@@ -467,6 +468,7 @@ function DetailPage({ backLink = false, children }: { backLink?: boolean; childr
           </div>
         </Container>
       </main>
+      <SiteFooter />
     </>
   );
 }

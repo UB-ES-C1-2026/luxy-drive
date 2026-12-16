@@ -26,6 +26,7 @@ import { client } from "../api";
 import { ensureFavoritesLoaded, useFavorites } from "../favorites";
 import { listingImage } from "../listing-image";
 import { seatsLeftLabel } from "../shared-seats";
+import { SiteFooter } from "../site-footer";
 
 export const Route = createFileRoute("/ofertas")({
   loader: async () => {
@@ -215,6 +216,7 @@ function OffersPage({ subtitle, children }: { subtitle?: string; children: React
           </Section>
         </Container>
       </main>
+      <SiteFooter />
     </>
   );
 }
