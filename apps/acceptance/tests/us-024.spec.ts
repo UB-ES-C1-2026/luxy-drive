@@ -77,9 +77,17 @@ test("US-024 · C2 · Al marcar los avisos como leídos el contador de pendiente
   await expect(page.getByRole("link", { name: unreadCounterName(2) })).toBeVisible();
 
   // Uno a uno: el contador baja sin recargar la página.
-  await notificationItem(page, first.listing.title)
-    .getByRole("button", { name: MARK_READ_BUTTON })
-    .click();
+  // La pantalla actualiza el contador antes de que responda la API: se espera a la respuesta del
+  // PATCH antes de consultar la API, o la consulta puede llegar antes que el cambio.
+  await Promise.all([
+    page.waitForResponse(
+      (res) =>
+        res.request().method() === "PATCH" && /\/api\/notifications\/\d+\/read$/.test(res.url()),
+    ),
+    notificationItem(page, first.listing.title)
+      .getByRole("button", { name: MARK_READ_BUTTON })
+      .click(),
+  ]);
   await expect(page.getByRole("link", { name: unreadCounterName(1) })).toBeVisible();
   const afterOne = await inboxOf(client);
   expect(afterOne.unreadCount).toBe(1);
@@ -89,7 +97,12 @@ test("US-024 · C2 · Al marcar los avisos como leídos el contador de pendiente
   ).toBe(true);
 
   // Todos a la vez: sin pendientes, el contador desaparece.
-  await page.getByRole("button", { name: MARK_ALL_READ_BUTTON }).click();
+  await Promise.all([
+    page.waitForResponse(
+      (res) => res.request().method() === "PATCH" && res.url().endsWith(READ_ALL_PATH),
+    ),
+    page.getByRole("button", { name: MARK_ALL_READ_BUTTON }).click(),
+  ]);
   await expect(page.getByRole("link", { name: /sin leer/ })).toHaveCount(0);
   const afterAll = await inboxOf(client);
   expect(afterAll.unreadCount).toBe(0);
