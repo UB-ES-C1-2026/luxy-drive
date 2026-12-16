@@ -96,6 +96,7 @@ it("lists only the requests on the provider's own listings, newest first", async
       review: null,
       payment: null,
       clientName: "Alice",
+      clientVerified: false,
     },
   ]);
 });

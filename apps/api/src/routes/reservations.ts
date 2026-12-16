@@ -20,6 +20,8 @@ export type ReservationRow = {
   payment_reference: string | null;
   payment_method: PaymentMethod | null;
   paid_at: number | null;
+  // Only shown to the provider (US-031): whether the client's identity is verified.
+  client_verified: 0 | 1;
 };
 
 const PAYMENT_METHODS = ["test_card", "test_transfer"] as const;
@@ -32,6 +34,11 @@ export const RESERVATION_SELECT = `SELECT reservations.id, reservations.experien
          CASE WHEN reservations.cancelled_at IS NOT NULL THEN 'cancelled'
               ELSE reservations.status END AS status,
          reservations.created_at, users.name AS client_name,
+         EXISTS (
+           SELECT 1 FROM client_verifications
+           WHERE client_verifications.user_id = reservations.client_id
+             AND client_verifications.status = 'verified'
+         ) AS client_verified,
          reviews.rating AS review_rating, reviews.comment AS review_comment,
          reviews.created_at AS reviewed_at,
          reservation_payments.reference AS payment_reference,

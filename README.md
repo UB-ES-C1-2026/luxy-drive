@@ -386,6 +386,57 @@ inicia la sesión (cookie `luxydrive_session`) y devuelve `201` con
 - Las rutas privadas usan el middleware `requireUser` (`apps/api/src/auth/session.ts`), que
   responde `401` sin sesión válida o con la sesión caducada.
 
+### Verificación de identidad del cliente (US-031.b)
+
+El cliente envía sus datos identificativos y sigue su revisión. Es una demo académica: los
+datos son ficticios y no se sube ni se guarda ningún documento real. Rutas del cliente de la
+sesión:
+
+- `POST /api/client/verification` con
+  `{ "fullName": "Lucía Demo", "documentNumber": "X1234567L", "birthDate": "1990-05-17" }`
+  envía la solicitud, que queda `pending`. Se puede volver a enviar tras un rechazo.
+- `GET /api/client/verification` devuelve el estado actual.
+
+Las dos responden con `{ status, reason, submittedAt, resolvedAt }` y nunca devuelven los
+datos enviados. `status` es `unverified` (sin solicitud), `pending`, `verified` o
+`rejected`, y `reason` es el motivo del rechazo. Desde el frontend:
+`client.api.client.verification.$get()` y
+`client.api.client.verification.$post({ json: { fullName, documentNumber, birthDate } })`.
+
+| Caso | Status | Cuerpo |
+| --- | --- | --- |
+| Solicitud enviada | `201` | El estado, con `status: "pending"` |
+| Sin sesión | `401` | `{ "error": "unauthorized" }` |
+| Sesión de proveedor, u `Origin` distinto | `403` | `{ "error": "forbidden" }` / `{ "error": "invalid_origin" }` |
+| `fullName` vacío o de menos de 3 caracteres | `400` | `{ "error": "invalid_full_name" }` |
+| `documentNumber` no tiene de 5 a 20 letras, números o guiones | `400` | `{ "error": "invalid_document_number" }` |
+| `birthDate` no es una fecha pasada `AAAA-MM-DD` | `400` | `{ "error": "invalid_birth_date" }` |
+| Ya hay una solicitud pendiente | `409` | `{ "error": "already_pending" }` |
+| Ya está verificado | `409` | `{ "error": "already_verified" }` |
+
+`GET /api/provider/reservations` incluye `clientVerified`: `true` solo si la identidad del
+cliente está `verified`. El cliente no lo ve en sus propias reservas. Se guarda en
+`client_verifications`, con una fila por cliente.
+
+**Revisión, solo para `admin`** (`401` sin sesión, `403` al resto):
+
+- `GET /api/admin/verifications/clients` lista las solicitudes, primero las pendientes y
+  después de la más reciente a la más antigua: `[{ id, name, fullName, documentNumber,
+  birthDate, status, reason, submittedAt, resolvedAt }]`. `id` es el del cliente. Es la única
+  ruta que devuelve los datos identificativos.
+- `PATCH /api/admin/verifications/clients/:id` resuelve la solicitud pendiente de ese cliente
+  y responde `200` con ella: `{ "status": "verified" }` o
+  `{ "status": "rejected", "reason": "El documento no coincide con el nombre." }`. El motivo
+  es obligatorio al rechazar, y el cliente lo ve en `GET /api/client/verification`.
+
+| Caso | Status | Cuerpo |
+| --- | --- | --- |
+| Rechazo sin motivo, en blanco o de más de 500 caracteres | `400` | `{ "error": "invalid_reason" }` |
+| `status` distinto de `verified` o `rejected` | `400` | `{ "error": "invalid_status" }` |
+| `id` no es un entero positivo | `400` | `{ "error": "invalid_id" }` |
+| El cliente no ha enviado ninguna solicitud | `404` | `{ "error": "not_found" }` |
+| La solicitud ya estaba resuelta | `409` | `{ "error": "already_resolved" }` |
+
 ### API de registro de proveedor y rutas de proveedor (US-033.b)
 
 - `POST /api/auth/signup/provider`: igual que el registro de cliente (mismas validaciones,

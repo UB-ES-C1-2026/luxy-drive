@@ -1,7 +1,9 @@
 import { Hono } from "hono";
 import type { Bindings } from "./env";
+import { adminClientVerifications } from "./routes/admin-client-verifications";
 import { adminProviderVerifications } from "./routes/admin-verifications";
 import { auth } from "./routes/auth";
+import { clientVerification } from "./routes/client-verification";
 import { experiences } from "./routes/experiences";
 import { favorites } from "./routes/favorites";
 import { invitations, reservationInvitations } from "./routes/invitations";
@@ -18,6 +20,7 @@ import { reviews } from "./routes/reviews";
 const app = new Hono<{ Bindings: Bindings }>().basePath("/api");
 
 const routes = app
+  .route("/admin/verifications/clients", adminClientVerifications)
   .route("/admin/verifications/providers", adminProviderVerifications)
   .route("/auth", auth)
   .route("/experiences", experiences)
@@ -33,6 +36,7 @@ const routes = app
   .route("/reservations", reservationInvitations)
   .route("/reservations", reservationMessages)
   .route("/reservations", reservations)
+  .route("/client", clientVerification)
   .route("/notifications", notifications)
   .route("/reviews", reviews)
   .get("/health", async (c) => {

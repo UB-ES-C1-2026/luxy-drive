@@ -22,6 +22,7 @@ import { createFileRoute, createLink, Link, redirect, useRouter } from "@tanstac
 import type { InferResponseType } from "hono/client";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { AccountNav } from "../account-nav";
+import { AdminClientVerifications } from "../admin-client-verifications";
 import { client } from "../api";
 import { formatReservationDate } from "../reservation";
 import { loadSession, setSessionUser, useSessionUser } from "../session";
@@ -194,7 +195,7 @@ function AdminPanel() {
   return (
     <AdminPage
       title="Panel de administración"
-      subtitle="Revisa las solicitudes de verificación de proveedores."
+      subtitle="Revisa y resuelve las solicitudes pendientes."
     >
       {feedback && (
         <Notice
@@ -273,6 +274,8 @@ function AdminPanel() {
           </ul>
         )}
       </section>
+
+      <AdminClientVerifications />
 
       <Dialog open={rejectTarget !== null} onClose={closeReject} title="Rechazar verificación">
         {rejectTarget && (
