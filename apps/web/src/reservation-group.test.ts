@@ -28,7 +28,7 @@ describe("reservation-group helpers", () => {
 describe("organizerShareLabel", () => {
   it("dice cuánto paga quien organiza si el reparto no sale exacto", () => {
     expect(organizerShareLabel(333.33, 333.34)?.replace(/\s/g, " ")).toBe(
-      "Tú pagas 333,34 € para que la suma sea exactamente el total.",
+      "Tu parte: 333,34 €, para que la suma sea exactamente el total.",
     );
   });
 

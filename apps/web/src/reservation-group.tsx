@@ -27,10 +27,10 @@ export function remainingSlotsLabel(count: number): string {
   return count === 1 ? "1 plaza libre para invitar" : `${count} plazas libres para invitar`;
 }
 
-/** Lo que paga quien organiza cuando el total no se reparte exacto a céntimos, o `null`. */
+/** La parte de quien organiza cuando el total no se reparte exacto a céntimos, o `null`. */
 export function organizerShareLabel(pricePerPerson: number, organizerPrice: number): string | null {
   if (organizerPrice === pricePerPerson) return null;
-  return `Tú pagas ${formatPriceCents(organizerPrice)} para que la suma sea exactamente el total.`;
+  return `Tu parte: ${formatPriceCents(organizerPrice)}, para que la suma sea exactamente el total.`;
 }
 
 export function inviteErrorMessage(code: string): string {
