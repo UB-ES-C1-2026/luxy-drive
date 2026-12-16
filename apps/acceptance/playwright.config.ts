@@ -26,7 +26,9 @@ export default defineConfig({
     baseURL,
     locale: "es-ES",
     timezoneId: "Europe/Madrid",
-    trace: "retain-on-failure",
+    // La traza guarda el cuerpo de las peticiones, también el login del administrador, y en
+    // Actions se publica con el informe: con esa contraseña definida no se graba.
+    trace: process.env.ACCEPTANCE_ADMIN_PASSWORD ? "off" : "retain-on-failure",
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
 });
