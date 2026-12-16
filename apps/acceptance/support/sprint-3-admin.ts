@@ -6,14 +6,14 @@ import { Actor, test as actorsTest, expect } from "./actors";
  * Contrato del Sprint 3 para la administración: verificación de proveedores (US-025),
  * verificación de identidad de clientes (US-031) y moderación de anuncios denunciados (US-030).
  *
- * Las historias aún no están implementadas: estos tests se escriben antes (test-first) y deben
- * fallar hasta que el equipo las implemente. Si el equipo decide otro contrato, se ajusta aquí
- * y los specs no cambian.
+ * Estos tests se escribieron antes que las historias (test-first). Si el equipo decide otro
+ * contrato, se ajusta aquí y los specs no cambian.
  *
  * ISSUE #n: viene de la issue de API o de pantalla de la historia.
  * CRITERIO: viene literal de la tarjeta de Trello (o de sus supuestos).
  * SUPUESTO: lo propone QA con las convenciones de la API actual; hay que confirmarlo.
  * PETICIÓN: algo que el equipo tiene que preparar para que los tests puedan ejecutarse.
+ * PR #n: confirmado por el código de esa PR.
  */
 
 // ── Cuenta de administrador ────────────────────────────────────────────────────────────
@@ -96,36 +96,41 @@ export const PROVIDER_QUEUE_LABEL = "Verificaciones de proveedores";
 
 // ── US-031 · Verificación de identidad del cliente ─────────────────────────────────────
 
-// ISSUE #175: POST y GET /api/client/verification.
+// ISSUE #175 y PR #197: POST y GET /api/client/verification. GET responde
+// `{ status, reason, submittedAt, resolvedAt }`, con `unverified` antes de enviarla.
 export const CLIENT_VERIFICATION_PATH = "/api/client/verification";
-// ISSUE #175: PATCH /api/admin/verifications/clients/:id, solo para `admin`.
+// ISSUE #175 y PR #197: PATCH /api/admin/verifications/clients/:id (id de la cuenta del
+// cliente), solo para `admin`, con el mismo cuerpo que la de proveedores.
 export const adminClientVerificationPath = (clientId: number) =>
   `/api/admin/verifications/clients/${clientId}`;
-// SUPUESTO: datos ficticios (CRITERIO: «datos identificativos ficticios, sin documentos reales»).
+// PR #197: nombre completo (3-120), número de documento (5-20 letras, números o guiones) y
+// fecha de nacimiento pasada `YYYY-MM-DD`. Datos ficticios (CRITERIO: «datos identificativos
+// ficticios, sin documentos reales»).
 export const clientVerificationData = () => ({
   fullName: `QA Persona ficticia ${randomUUID().slice(0, 8)}`,
   documentNumber: "00000000T",
+  birthDate: "1990-01-01",
 });
-// ISSUE #175: impide duplicados mientras está `pending` o `verified`. SUPUESTO: 409 con este
-// código, como `profile_exists` del perfil de proveedor.
-export const VERIFICATION_EXISTS = { error: "verification_exists" };
-// ISSUE #175: campos obligatorios con 400. SUPUESTO: `invalid_<campo>`, como el perfil.
+// ISSUE #175 y PR #197: impide duplicados con 409: `already_pending` mientras está pendiente
+// (`already_verified` si ya está verificada).
+export const ALREADY_PENDING = { error: "already_pending" };
+// ISSUE #175 y PR #197: el primer campo que falla da 400 `invalid_<campo>`.
 export const INVALID_DOCUMENT_NUMBER = { error: "invalid_document_number" };
-// ISSUE #175: GET /api/provider/reservations incluye `clientVerified`.
+// ISSUE #175 y PR #197: GET /api/provider/reservations incluye `clientVerified`.
 export const CLIENT_VERIFIED_FIELD = "clientVerified";
 
 // ISSUE #176: formulario y estado en /cuenta; distintivo en /proveedor/solicitudes.
 export const ACCOUNT_PAGE = "/cuenta";
 export const PROVIDER_REQUESTS_PAGE = "/proveedor/solicitudes";
-// SUPUESTO: la sección de /cuenta se llama así, con estos campos y botones.
+// PR #197: la sección de /cuenta se llama así, con estos campos y botones.
 export const IDENTITY_SECTION = "Verificación de identidad";
 export const FULL_NAME_LABEL = "Nombre completo";
 export const DOCUMENT_NUMBER_LABEL = "Número de documento";
 export const SEND_IDENTITY_BUTTON = "Enviar verificación";
 export const RESEND_IDENTITY_BUTTON = "Reenviar verificación";
-// SUPUESTO: error del campo vacío, en el tono de los errores de DESIGN.md.
-export const DOCUMENT_NUMBER_ERROR = "Escribe tu número de documento";
-// SUPUESTO: lo que ve el proveedor en cada solicitud de /proveedor/solicitudes.
+// PR #197: error del número de documento vacío.
+export const DOCUMENT_NUMBER_ERROR = "Escribe tu número de documento.";
+// PR #197: lo que ve el proveedor en cada solicitud de /proveedor/solicitudes.
 export const CLIENT_VERIFIED_TEXT = "Identidad verificada";
 export const CLIENT_UNVERIFIED_TEXT = "Identidad sin verificar";
 // CRITERIO (US-031 C4) y comportamiento actual de las páginas privadas: a iniciar sesión.
@@ -133,36 +138,37 @@ export const LOGIN_PAGE = "/acceso";
 
 // ── US-030 · Denuncias y moderación ────────────────────────────────────────────────────
 
-// ISSUE #178: POST /api/experiences/:id/report para usuarios autenticados.
+// ISSUE #178 y PR #198: POST /api/experiences/:id/report con `{ reason }` (10-500
+// caracteres) para cualquier usuario con sesión.
 export const reportPath = (experienceId: number) => `/api/experiences/${experienceId}/report`;
-// ISSUE #178: GET /api/admin/reports y PATCH /api/admin/reports/:id, solo para `admin`.
+// ISSUE #178 y PR #198: GET /api/admin/reports y PATCH /api/admin/reports/:id, solo `admin`.
 export const ADMIN_REPORTS_PATH = "/api/admin/reports";
 export const adminReportPath = (reportId: number) => `${ADMIN_REPORTS_PATH}/${reportId}`;
-// SUPUESTO: la denuncia responde 201 con `{ id, experienceId, reason, status: "pending" }`.
-// Al ocultar pasa a `hidden`; al descartarla, a `dismissed`.
+// PR #198: la denuncia responde 201 con `{ id, experienceId, reason, status: "pending" }`.
+// Al ocultar pasa a `hidden`; al descartarla, a `dismissed`. La cola del administrador lleva el
+// motivo de moderación en `hiddenReason`.
 export type ReportStatus = "pending" | "hidden" | "dismissed";
 export type Report = {
   id: number;
   experienceId: number;
   reason: string;
   status: ReportStatus;
-  moderationReason?: string | null;
+  hiddenReason?: string | null;
 };
-// SUPUESTO: cuerpo de PATCH /api/admin/reports/:id para ocultar el anuncio.
-export const HIDE_ACTION = "hide";
-// ISSUE #178: exige motivo no vacío al ocultar (`400`). SUPUESTO: código `invalid_reason`.
+// PR #198: PATCH /api/admin/reports/:id con `{ status: "hidden", reason }` oculta el anuncio.
+export const HIDE_STATUS = "hidden";
+// ISSUE #178 y PR #198: exige motivo no vacío al ocultar: 400 `invalid_reason`.
 export const INVALID_REASON = { error: "invalid_reason" };
-// SUPUESTO: estado del detalle público de un anuncio ocultado: 404 como un borrador, o 410
-// como un anuncio que ya no está disponible. Cualquiera de los dos vale.
-export const HIDDEN_DETAIL_STATUSES = [404, 410];
-// SUPUESTO: la cola de denuncias del panel /admin es una lista con este nombre accesible; cada
+// PR #198: el detalle público de un anuncio ocultado responde 404, como un borrador.
+export const HIDDEN_DETAIL_STATUSES = [404];
+// PR #198: la cola de denuncias del panel /admin es una lista con este nombre accesible; cada
 // denuncia tiene un botón «Ocultar anuncio» que abre un diálogo con el campo «Motivo de
 // moderación» y el botón «Confirmar». Sin motivo se muestra este error.
 export const REPORT_QUEUE_LABEL = "Anuncios denunciados";
 export const HIDE_BUTTON = "Ocultar anuncio";
 export const MODERATION_REASON_LABEL = "Motivo de moderación";
 export const CONFIRM_BUTTON = "Confirmar";
-export const MODERATION_REASON_ERROR = "Indica el motivo";
+export const MODERATION_REASON_ERROR = "Indica el motivo de la moderación.";
 
 // ── Helpers ────────────────────────────────────────────────────────────────────────────
 
