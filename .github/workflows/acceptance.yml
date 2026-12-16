@@ -17,6 +17,8 @@ permissions:
 jobs:
   acceptance:
     runs-on: ubuntu-latest
+    # Da acceso a los secrets del entorno elegido (la contraseña del admin de demo).
+    environment: ${{ inputs.environment }}
     env:
       ACCEPTANCE_BASE_URL: https://${{ inputs.environment }}.luxydrive.workers.dev
     steps:
@@ -25,6 +27,11 @@ jobs:
       - name: Instalar el navegador
         run: pnpm --filter @luxydrive/acceptance exec playwright install --with-deps chromium
       - name: Tests de aceptación
+        # Admin de demo que crea «Seed staging» (US-025), con la contraseña del proveedor de demo.
+        # En dev no existe ese secret: los tests que necesitan admin fallan y dicen qué falta.
+        env:
+          ACCEPTANCE_ADMIN_EMAIL: admin.demo@luxydrive.test
+          ACCEPTANCE_ADMIN_PASSWORD: ${{ secrets.DEMO_PROVIDER_PASSWORD }}
         run: pnpm acceptance
       - name: Resultado por criterio de aceptación
         if: ${{ !cancelled() }}
